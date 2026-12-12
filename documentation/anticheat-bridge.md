@@ -24,7 +24,7 @@ Place this file in the game's install root (next to the main executable).
 spec_version = 1
 
 [[entries]]
-anticheat = "easy_anti_cheat"      # easy_anti_cheat | battleye | riot_vanguard | ea_javelin | nprotect_game_guard | xigncode3
+anticheat = "easy_anti_cheat"      # easy_anti_cheat | battleye | riot_vanguard | ea_javelin | nprotect_game_guard | xigncode3 | vac | ricochet
 status = "fully_supported"
 mode = "proton_runtime"            # proton_runtime | native_linux | server_side | not_enforced_on_linux | blocked
 required_steam_runtime = 1826330   # optional: Proton EasyAntiCheat Runtime

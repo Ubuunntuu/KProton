@@ -1,0 +1,14 @@
+-rootPath
+/home/admin/Documents/projects/KProton/desktop
+-cmake-output
+-output-file
+/home/admin/Documents/projects/KProton/desktop/build-release/.qt/qml_imports/kproton-control-center_conf.cmake
+-importPath
+/home/admin/Documents/projects/KProton/desktop/build-release
+-importPath
+/home/admin/Documents/projects/KProton/desktop/build-release/KProton
+-importPath
+/usr/lib64/qt6/qml
+-qrcFiles
+/home/admin/Documents/projects/KProton/desktop/build-release/.qt/rcc/qmake_KProton.qrc
+/home/admin/Documents/projects/KProton/desktop/build-release/.qt/rcc/kproton-control-center_raw_qml_0.qrc

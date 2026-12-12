@@ -11,9 +11,10 @@ pub mod detect;
 pub mod manifest;
 pub mod assess;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AntiCheat {
     EasyAntiCheat,
@@ -23,6 +24,10 @@ pub enum AntiCheat {
     EaJavelin,
     NprotectGameGuard,
     Xigncode3,
+    /// Valve Anti-Cheat. Not file-detectable; known only from manifest/database.
+    Vac,
+    /// Activision RICOCHET. Not file-detectable; known only from manifest/database.
+    Ricochet,
 }
 
 impl AntiCheat {
@@ -30,6 +35,7 @@ impl AntiCheat {
         match self {
             Self::EasyAntiCheat => "Easy Anti-Cheat", Self::BattlEye => "BattlEye", Self::RiotVanguard => "Riot Vanguard",
             Self::EaJavelin => "EA Javelin", Self::NprotectGameGuard => "nProtect GameGuard", Self::Xigncode3 => "XIGNCODE3",
+            Self::Vac => "Valve Anti-Cheat", Self::Ricochet => "RICOCHET",
         }
     }
     /// Whether an official Proton/Linux mechanism exists that a developer can enable.
@@ -41,7 +47,7 @@ impl AntiCheat {
 }
 
 /// The five-state support model. Ordering is from best to worst-known.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SupportStatus {
     FullySupported,

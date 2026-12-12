@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install dependencies
+        run: dnf -y install git rust cargo clippy gcc gcc-c++ cmake qt6-qtbase-devel qt6-qtdeclarative-devel mesa-dri-drivers
+      - uses: actions/checkout@v4
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: Build Control Center
+        run: |
+          cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build desktop/build
+      - name: UI smoke test (offscreen render, no daemon)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          KPROTON_NO_AUTOSTART: "1"
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          for page in 0 1 2 3; do
+            ./desktop/build/kproton-control-center --page $page --screenshot page$page.png
+            test -s page$page.png
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: page*.png

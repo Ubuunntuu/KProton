@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=KProton Control Center
+GenericName=Linux Gaming Compatibility
+Comment=Game compatibility, runtimes, anti-cheat status and diagnostics
+Exec=kproton-control-center
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=proton;wine;steam;anticheat;compatibility;

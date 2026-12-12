@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const MAX_FRAME: usize = 1 << 20;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+/// A kprotond request (`method` + optional `params`), sent inside an envelope with `v` and `id`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "method", content = "params", rename_all = "snake_case")]
 pub enum Request {
     Ping,
@@ -42,23 +43,41 @@ pub enum Request {
     /// Summarise every .sys under a directory.
     ScanDrivers { dir: std::path::PathBuf },
     KernelCapabilities,
+    /// Launch a game and observe it (blocking for up to startup_timeout + duration).
+    SmokeTest { id: String, duration_s: u64, #[serde(default)] stop_after: bool },
+    TestRuns { #[serde(default)] appid: Option<u32> },
+    /// Human verification of a recorded run -> verified_test report.
+    VerifyRun { run_id: i64, status: String, #[serde(default)] anticheat: Option<String>, notes: String },
+    ExportReports { path: std::path::PathBuf },
+    ImportReports { path: std::path::PathBuf },
+    ReportKey,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Envelope<T> { pub v: u32, pub id: u64, #[serde(flatten)] pub body: T }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Response {
     Ok { result: serde_json::Value },
     Error { code: ErrorCode, message: String },
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode { BadRequest, UnsupportedVersion, FrameTooLarge, Internal }
 
 pub mod handlers;
+
+/// JSON Schemas published in documentation/schemas/ (kept in sync by a test).
+pub fn schemas() -> Vec<(&'static str, serde_json::Value)> {
+    vec![
+        ("ipc-request.schema.json", serde_json::to_value(schemars::schema_for!(Request)).unwrap()),
+        ("ipc-response.schema.json", serde_json::to_value(schemars::schema_for!(Response)).unwrap()),
+        ("anticheat-manifest.schema.json", serde_json::to_value(schemars::schema_for!(kproton_anticheat::manifest::Manifest)).unwrap()),
+        ("game-profile.schema.json", serde_json::to_value(schemars::schema_for!(kproton_runtime::profile::Profile)).unwrap()),
+    ]
+}
 
 /// Decode one request line; returns an error response (with id 0 if unknown).
 pub fn decode_request(line: &str) -> Result<Envelope<Request>, Envelope<Response>> {
@@ -94,6 +113,17 @@ mod tests {
         let e = decode_request(r#"{"v":1,"id":2,"method":"get_profile","params":{"id":"steam-730"}}"#).unwrap();
         assert_eq!(e.body, Request::GetProfile { id: "steam-730".into() });
         assert!(decode_request(r#"{"v":1,"id":2,"method":"get_profile"}"#).is_err());
+    }
+    /// Fails when a protocol/manifest type changes without regenerating the
+    /// published schemas: run `kproton schemas documentation/schemas`.
+    #[test]
+    fn published_schemas_are_current() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../documentation/schemas");
+        for (name, schema) in schemas() {
+            let on_disk: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(name))
+                .unwrap_or_else(|_| panic!("{name} missing; run `kproton schemas documentation/schemas`"))).unwrap();
+            assert_eq!(on_disk, schema, "{name} is stale; run `kproton schemas documentation/schemas`");
+        }
     }
     #[test]
     fn roundtrip_request() {

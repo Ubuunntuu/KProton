@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/qt/qml/KProton">
+    <file alias="qmldir">/home/admin/Documents/projects/KProton/desktop/build-release/KProton/qmldir</file>
+  </qresource>
+</RCC>
+

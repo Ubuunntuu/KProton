@@ -64,6 +64,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let uid = std::fs::metadata(&dir).map(|m| std::os::unix::fs::MetadataExt::uid(&m))?;
     tracing::info!(socket = %sock.display(), "kprotond listening");
     let cfg = Arc::new(cfg);
+    // systemd stops services with SIGTERM; handle it like Ctrl-C so the socket is removed.
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     loop {
         tokio::select! {
             r = listener.accept() => match r {
@@ -71,6 +73,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => tracing::error!(%e, "accept failed"),
             },
             _ = tokio::signal::ctrl_c() => break,
+            _ = term.recv() => break,
         }
     }
     let _ = std::fs::remove_file(&sock);

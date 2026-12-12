@@ -12,6 +12,9 @@ Item {
     property string status: ""
     property string errorText: ""
     property var ac: null
+    property var reports: null
+    property var runs: []
+    readonly property var statuses: ["fully_supported", "supported_with_developer_configuration", "partially_supported", "unsupported", "unknown"]
 
     function fmtBytes(b) {
         if (b === null || b === undefined) return "—"
@@ -22,6 +25,9 @@ Item {
     function select(g) {
         selected = g; profile = null; plan = null; ac = null; status = ""; errorText = ""
         client.requestWith("anti_cheat", { appid: g.appid })
+        reports = null; runs = []
+        client.requestWith("compat_reports", { appid: g.appid })
+        client.requestWith("test_runs", { appid: g.appid })
         client.requestWith("get_profile", { id: g.profile_id })
     }
     function envText(env) { return Object.keys(env).map(k => k + "=" + env[k]).join("\n") }
@@ -51,6 +57,10 @@ Item {
             else if (m === "save_profile") { page.status = "Profile saved"; page.client.requestWith("plan_launch", { id: page.profile.id }); page.client.request("games") }
             else if (m === "plan_launch") page.plan = d
             else if (m === "anti_cheat") page.ac = d
+            else if (m === "compat_reports") page.reports = d
+            else if (m === "test_runs") page.runs = d
+            else if (m === "add_report") { page.status = "Report saved (community, unverified)"; notesField.text = ""
+                page.client.requestWith("compat_reports", { appid: page.selected.appid }); page.client.request("games") }
             else if (m === "launch") page.status = "Started (pid " + d.launched.pid + "), log: " + d.launched.log
         }
         function onError(m, msg) { page.errorText = m + ": " + msg }
@@ -159,6 +169,62 @@ Item {
                     }
                     Text { visible: page.status.length; text: page.status; color: "#5cb85c"; wrapMode: Text.Wrap; Layout.fillWidth: true; textFormat: Text.PlainText }
                     Text { visible: page.errorText.length; text: page.errorText; color: "#d9534f"; wrapMode: Text.Wrap; Layout.fillWidth: true; textFormat: Text.PlainText }
+
+                    Rectangle { Layout.fillWidth: true; height: 1; color: "#2f333a" }
+                    Text { text: "Compatibility reports"; color: "#e6e8eb"; font.pixelSize: 16 }
+                    Text {
+                        visible: page.reports && page.reports.reports.length === 0; color: "#8b919a"; font.pixelSize: 12
+                        text: "No reports yet. The database ships empty, and KProton never invents compatibility data."
+                    }
+                    Repeater {
+                        model: page.reports ? page.reports.reports : []
+                        Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true; radius: 4; color: "#17191c"; implicitHeight: rc.implicitHeight + 12
+                            ColumnLayout {
+                                id: rc; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 6; spacing: 2
+                                RowLayout {
+                                    StatusBadge { status: modelData.status }
+                                    Text {
+                                        font.pixelSize: 11; Layout.fillWidth: true
+                                        color: modelData.source === "verified_test" ? "#6fd08c" : "#8b919a"
+                                        text: (modelData.source === "verified_test" ? "Verified test (run #" + modelData.test_run_id + ")"
+                                              : modelData.origin === "imported" ? "Imported community report from " + modelData.signer.slice(0, 16) + (modelData.original_source ? " (was " + modelData.original_source.replace("_", " ") + " there)" : "")
+                                              : modelData.source + " report") + " · " + new Date(modelData.created_at * 1000).toLocaleDateString()
+                                    }
+                                }
+                                Text { text: modelData.notes; color: "#c9cdd3"; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true; textFormat: Text.PlainText }
+                                Text { text: [modelData.distro, modelData.kernel, modelData.gpu, modelData.gpu_driver].filter(x => x).join(" · "); color: "#6c727b"; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+                            }
+                        }
+                    }
+                    Text { visible: page.runs.length > 0; text: "Test runs"; color: "#8b919a"; font.pixelSize: 12 }
+                    Repeater {
+                        model: page.runs
+                        Text {
+                            required property var modelData
+                            font.pixelSize: 11; color: modelData.outcome === "pass" ? "#6fd08c" : modelData.outcome === "fail" ? "#ff8a8a" : "#e0b85a"
+                            text: "#" + modelData.id + " " + modelData.outcome + " — " + (modelData.notes || "") + (modelData.verified_report ? " · verified" : " · not verified (kproton verify " + modelData.id + " …)")
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    Text { text: "Submit a community report (unverified; your distro, kernel and GPU are added automatically)"; color: "#8b919a"; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        ComboBox {
+                            id: statusBox; model: page.statuses; Layout.preferredWidth: 230
+                            displayText: currentText.replace(/_/g, " ")
+                            contentItem: Text { leftPadding: 10; text: statusBox.displayText; color: "#e6e8eb"; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                            background: Rectangle { implicitHeight: 32; radius: 4; color: "#17191c"; border.color: statusBox.activeFocus ? "#4a8fe7" : "#3a3e46" }
+                        }
+                        Field { id: notesField; placeholderText: "What did you test and what happened?" }
+                        Btn {
+                            id: submitBtn; text: "Submit"; primary: true; opacity: enabled ? 1 : 0.5; enabled: notesField.text.trim().length > 0 && page.selected !== null
+                            onClicked: { page.errorText = ""; page.client.requestWith("add_report", { report: {
+                                steam_appid: page.selected.appid, game_name: page.selected.name, source: "community",
+                                status: statusBox.currentText, notes: notesField.text.trim() } }) }
+                        }
+                    }
 
                     // Launch plan: honest about what Steam will and won't apply.
                     Rectangle {

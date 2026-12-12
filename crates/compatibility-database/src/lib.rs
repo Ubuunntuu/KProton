@@ -60,6 +60,19 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX reports_game ON reports(game_id, created_at);
     CREATE INDEX test_runs_game ON test_runs(game_id);
     "#,
+    // v2: imported reports, verification decoupled from test execution
+    r#"
+    ALTER TABLE reports ADD COLUMN origin TEXT NOT NULL DEFAULT 'local' CHECK (origin IN ('local','imported'));
+    ALTER TABLE reports ADD COLUMN signer TEXT;
+    ALTER TABLE reports ADD COLUMN origin_id INTEGER;
+    ALTER TABLE reports ADD COLUMN original_source TEXT;
+    ALTER TABLE test_runs ADD COLUMN result_json TEXT;
+    CREATE UNIQUE INDEX reports_import_dedup ON reports(signer, origin_id) WHERE origin = 'imported';
+    -- Reports received from other people are never "verified" here, whatever they were at the source.
+    CREATE TRIGGER reports_import_is_community BEFORE INSERT ON reports
+      WHEN NEW.origin = 'imported' AND (NEW.source <> 'community' OR NEW.signer IS NULL)
+      BEGIN SELECT RAISE(ABORT, 'imported reports must be signed community reports'); END;
+    "#,
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -69,7 +82,7 @@ pub enum DbError {
     #[error("database schema v{0} is newer than this KProton (v{1})")] TooNew(i64, i64),
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 pub struct NewReport {
     pub steam_appid: u32,
     pub game_name: String,
@@ -97,9 +110,26 @@ pub struct NewTestRun {
     pub exit_code: Option<i32>,
     pub log_path: String,
     pub outcome: String,
-    pub status: String,
-    pub anticheat: Option<String>,
     pub notes: String,
+    /// Machine-readable harness result (stored verbatim).
+    #[serde(default)]
+    pub result_json: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TestRun {
+    pub id: i64,
+    pub steam_appid: u32,
+    pub profile_id: Option<String>,
+    pub runtime: Option<String>,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+    pub exit_code: Option<i32>,
+    pub log_path: String,
+    pub outcome: String,
+    pub notes: Option<String>,
+    /// Report id if a human has verified (assessed) this run.
+    pub verified_report: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -117,6 +147,11 @@ pub struct Report {
     pub evidence: Option<String>,
     pub test_run_id: Option<i64>,
     pub created_at: i64,
+    pub origin: String,
+    /// Hex ed25519 public key of the signer, for imported reports.
+    pub signer: Option<String>,
+    /// For imported reports: what the source machine called it (e.g. "verified_test").
+    pub original_source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -128,9 +163,12 @@ pub struct Summary {
     pub verified: usize,
     pub developer: usize,
     pub community: usize,
+    pub imported: usize,
 }
 
 pub struct Db { conn: Connection }
+
+pub mod bundle;
 
 fn bad(m: &str) -> DbError { DbError::Invalid(m.into()) }
 
@@ -186,43 +224,67 @@ impl Db {
         Ok(self.conn.last_insert_rowid())
     }
 
-    /// Record a test run and its derived verified report atomically. The log
-    /// file must exist: a verified claim without its evidence is refused.
-    pub fn record_test(&mut self, t: &NewTestRun) -> Result<i64, DbError> {
-        Self::check_status(&t.status)?;
+    /// Record an executed test run (automated harness output). The log file must
+    /// exist. A run is evidence only; it does not by itself claim a status.
+    pub fn record_run(&self, t: &NewTestRun) -> Result<i64, DbError> {
         if !matches!(t.outcome.as_str(), "pass" | "fail" | "inconclusive") { return Err(bad("bad outcome")); }
         if !Path::new(&t.log_path).is_file() { return Err(bad("test log file does not exist")); }
         let g = self.game_id(t.steam_appid, &t.game_name)?;
-        let tx = self.conn.transaction()?;
-        tx.execute("INSERT INTO test_runs(game_id, profile_id, runtime, started_at, finished_at, exit_code, log_path, outcome, notes) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            params![g, t.profile_id, t.runtime, t.started_at, t.finished_at, t.exit_code, t.log_path, t.outcome, t.notes])?;
-        let run = tx.last_insert_rowid();
-        tx.execute("INSERT INTO reports(game_id, source, status, anticheat, runtime, notes, evidence, test_run_id) VALUES (?1,'verified_test',?2,?3,?4,?5,?6,?7)",
-            params![g, t.status, t.anticheat, t.runtime, t.notes, t.log_path, run])?;
-        tx.commit()?;
-        Ok(run)
+        self.conn.execute("INSERT INTO test_runs(game_id, profile_id, runtime, started_at, finished_at, exit_code, log_path, outcome, notes, result_json) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+            params![g, t.profile_id, t.runtime, t.started_at, t.finished_at, t.exit_code, t.log_path, t.outcome, t.notes, t.result_json])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Turn a recorded run into a verified report: a human assessed what the run
+    /// showed. The run's log must still exist. One verification per run.
+    pub fn verify_run(&self, run_id: i64, status: &str, anticheat: Option<&str>, notes: &str) -> Result<i64, DbError> {
+        Self::check_status(status)?;
+        if notes.trim().is_empty() { return Err(bad("notes are required")); }
+        let (g, log, runtime): (i64, String, Option<String>) = self.conn.query_row(
+            "SELECT game_id, log_path, runtime FROM test_runs WHERE id = ?1", [run_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?.ok_or_else(|| bad("no such test run"))?;
+        if !Path::new(&log).is_file() { return Err(bad("the run's log file no longer exists")); }
+        let dup: bool = self.conn.query_row("SELECT EXISTS(SELECT 1 FROM reports WHERE test_run_id = ?1)", [run_id], |r| r.get(0))?;
+        if dup { return Err(bad("this run is already verified")); }
+        self.conn.execute("INSERT INTO reports(game_id, source, status, anticheat, runtime, notes, evidence, test_run_id) VALUES (?1,'verified_test',?2,?3,?4,?5,?6,?7)",
+            params![g, status, anticheat, runtime, notes, log, run_id])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn runs(&self, appid: Option<u32>) -> Result<Vec<TestRun>, DbError> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT t.id, g.steam_appid, t.profile_id, t.runtime, t.started_at, t.finished_at, t.exit_code, t.log_path, t.outcome, t.notes,
+                    (SELECT id FROM reports r WHERE r.test_run_id = t.id)
+             FROM test_runs t JOIN games g ON g.id = t.game_id WHERE ?1 IS NULL OR g.steam_appid = ?1 ORDER BY t.started_at DESC, t.id DESC")?;
+        let rows = st.query_map([appid], |r| Ok(TestRun {
+            id: r.get(0)?, steam_appid: r.get(1)?, profile_id: r.get(2)?, runtime: r.get(3)?, started_at: r.get(4)?, finished_at: r.get(5)?,
+            exit_code: r.get(6)?, log_path: r.get(7)?, outcome: r.get(8)?, notes: r.get(9)?, verified_report: r.get(10)?,
+        }))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     pub fn reports(&self, appid: u32) -> Result<Vec<Report>, DbError> {
         let mut st = self.conn.prepare_cached(
-            "SELECT r.id, source, status, anticheat, runtime, distro, kernel, gpu, gpu_driver, notes, evidence, test_run_id, r.created_at
+            "SELECT r.id, source, status, anticheat, runtime, distro, kernel, gpu, gpu_driver, notes, evidence, test_run_id, r.created_at, origin, signer, original_source
              FROM reports r JOIN games g ON g.id = r.game_id WHERE g.steam_appid = ?1 ORDER BY r.created_at DESC, r.id DESC")?;
         let rows = st.query_map([appid], |r| Ok(Report {
             id: r.get(0)?, source: r.get(1)?, status: r.get(2)?, anticheat: r.get(3)?, runtime: r.get(4)?, distro: r.get(5)?,
             kernel: r.get(6)?, gpu: r.get(7)?, gpu_driver: r.get(8)?, notes: r.get(9)?, evidence: r.get(10)?, test_run_id: r.get(11)?, created_at: r.get(12)?,
+            origin: r.get(13)?, signer: r.get(14)?, original_source: r.get(15)?,
         }))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     pub fn summary(&self, appid: u32) -> Result<Summary, DbError> {
         let reps = self.reports(appid)?;
-        let count = |s: &str| reps.iter().filter(|r| r.source == s).count();
+        let count = |s: &str| reps.iter().filter(|r| r.source == s && r.origin == "local").count();
         let best = ["verified_test", "developer", "community"].iter().find_map(|s| reps.iter().find(|r| r.source == *s));
         Ok(Summary {
             steam_appid: appid,
             status: best.map(|r| r.status.clone()).unwrap_or_else(|| "unknown".into()),
             source: best.map(|r| r.source.clone()),
             verified: count("verified_test"), developer: count("developer"), community: count("community"),
+            imported: reps.iter().filter(|r| r.origin == "imported").count(),
         })
     }
 
@@ -241,6 +303,18 @@ mod tests {
     fn rep(source: &str, status: &str) -> NewReport {
         NewReport { steam_appid: 730, game_name: "CS2".into(), source: source.into(), status: status.into(), anticheat: None,
             runtime: None, distro: None, kernel: None, gpu: None, gpu_driver: None, notes: "n".into(), evidence: None }
+    }
+    #[test]
+    fn upgrades_v1_database() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("v1.sqlite");
+        { let c = Connection::open(&p).unwrap(); c.execute_batch(MIGRATIONS[0]).unwrap(); c.pragma_update(None, "user_version", 1).unwrap();
+          c.execute("INSERT INTO games(steam_appid,name) VALUES (5,'old')", []).unwrap();
+          c.execute("INSERT INTO reports(game_id,source,status,notes) VALUES (1,'community','unknown','kept')", []).unwrap(); }
+        let db = Db::open(&p).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 2);
+        let r = db.reports(5).unwrap();
+        assert_eq!((r[0].notes.as_str(), r[0].origin.as_str()), ("kept", "local"));
     }
     #[test]
     fn migrates_and_is_idempotent() {
@@ -264,7 +338,7 @@ mod tests {
     }
     #[test]
     fn precedence_and_validation() {
-        let mut db = Db::open_in_memory().unwrap();
+        let db = Db::open_in_memory().unwrap();
         db.add_report(&rep("community", "fully_supported")).unwrap();
         assert_eq!(db.summary(730).unwrap().source.as_deref(), Some("community"));
         assert!(db.add_report(&rep("verified_test", "fully_supported")).is_err());
@@ -273,16 +347,31 @@ mod tests {
         // verified test needs an existing log
         let d = tempfile::tempdir().unwrap();
         let mut t = NewTestRun { steam_appid: 730, game_name: "CS2".into(), profile_id: None, runtime: Some("native".into()), started_at: 1, finished_at: Some(2),
-            exit_code: Some(0), log_path: d.path().join("missing.log").display().to_string(), outcome: "pass".into(), status: "partially_supported".into(), anticheat: None, notes: "menu ok".into() };
-        assert!(db.record_test(&t).is_err());
+            exit_code: Some(0), log_path: d.path().join("missing.log").display().to_string(), outcome: "pass".into(), notes: "menu ok".into(), result_json: None };
+        assert!(db.record_run(&t).is_err());
         std::fs::write(d.path().join("t.log"), "log").unwrap();
         t.log_path = d.path().join("t.log").display().to_string();
-        db.record_test(&t).unwrap();
+        let run = db.record_run(&t).unwrap();
+        // a run alone is not a claim
+        assert_eq!(db.summary(730).unwrap().verified, 0);
+        assert!(db.verify_run(run, "bogus", None, "x").is_err());
+        assert!(db.verify_run(999, "fully_supported", None, "x").is_err());
+        db.verify_run(run, "partially_supported", None, "menu ok").unwrap();
+        assert!(db.verify_run(run, "partially_supported", None, "again").is_err());
+        assert!(db.runs(Some(730)).unwrap()[0].verified_report.is_some());
         let s = db.summary(730).unwrap();
         assert_eq!((s.status.as_str(), s.source.as_deref(), s.verified, s.community), ("partially_supported", Some("verified_test"), 1, 1));
         // verified reports cannot be deleted through delete_report
         let vid = db.reports(730).unwrap().iter().find(|r| r.source == "verified_test").unwrap().id;
         assert!(!db.delete_report(vid).unwrap());
+    }
+    #[test]
+    fn imported_must_be_signed_community() {
+        let db = Db::open_in_memory().unwrap();
+        db.conn.execute("INSERT INTO games(steam_appid,name) VALUES (1,'x')", []).unwrap();
+        assert!(db.conn.execute("INSERT INTO reports(game_id,source,status,notes,origin,signer) VALUES (1,'developer','unknown','x','imported','ab')", []).is_err());
+        assert!(db.conn.execute("INSERT INTO reports(game_id,source,status,notes,origin) VALUES (1,'community','unknown','x','imported')", []).is_err());
+        assert!(db.conn.execute("INSERT INTO reports(game_id,source,status,notes,origin,signer,origin_id) VALUES (1,'community','unknown','x','imported','ab',5)", []).is_ok());
     }
     #[test]
     fn sql_constraint_blocks_direct_verified_insert() {

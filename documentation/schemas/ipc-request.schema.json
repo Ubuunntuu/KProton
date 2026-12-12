@@ -1,0 +1,775 @@
+{
+  "$defs": {
+    "DllMode": {
+      "oneOf": [
+        {
+          "enum": [
+            "native_then_builtin",
+            "builtin_then_native",
+            "disabled"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "native",
+          "description": "Native (game-supplied) DLL only.",
+          "type": "string"
+        },
+        {
+          "const": "builtin",
+          "description": "Built-in (Wine) only.",
+          "type": "string"
+        }
+      ]
+    },
+    "GameSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appid": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "steam",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "appid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Windows executable outside Steam, run with Proton directly.",
+          "properties": {
+            "exe": {
+              "type": "string"
+            },
+            "type": {
+              "const": "non_steam",
+              "type": "string"
+            },
+            "working_dir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "exe"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Graphics": {
+      "additionalProperties": false,
+      "properties": {
+        "dxvk_hud": {
+          "default": null,
+          "description": "DXVK_HUD value, e.g. \"fps,frametimes\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enable_nvapi": {
+          "default": false,
+          "description": "PROTON_ENABLE_NVAPI=1: exposes DXVK-NVAPI (DLSS/Reflex) on NVIDIA.",
+          "type": "boolean"
+        },
+        "use_wined3d": {
+          "default": false,
+          "description": "PROTON_USE_WINED3D=1: OpenGL-based D3D instead of DXVK/VKD3D-Proton.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "NewReport": {
+      "properties": {
+        "anticheat": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "distro": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "game_name": {
+          "type": "string"
+        },
+        "gpu": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpu_driver": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kernel": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "runtime": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "\"community\" or \"developer\" via this API; verified tests go through `record_test`.",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "steam_appid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "steam_appid",
+        "game_name",
+        "source",
+        "status",
+        "notes"
+      ],
+      "type": "object"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "dll_overrides": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DllMode"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "graphics": {
+          "$ref": "#/$defs/Graphics",
+          "default": {
+            "dxvk_hud": null,
+            "enable_nvapi": false,
+            "use_wined3d": false
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "proton": {
+          "default": null,
+          "description": "Proton build path for non-Steam launches. Steam games use Steam's own selection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/GameSource"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A kprotond request (`method` + optional `params`), sent inside an envelope with `v` and `id`.",
+  "oneOf": [
+    {
+      "properties": {
+        "method": {
+          "const": "ping",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "system_report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "graphics_report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "runtimes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "games",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "One-shot live sample (CPU/RAM/NVIDIA). Clients poll only while visible.",
+      "properties": {
+        "method": {
+          "const": "perf_sample",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "All stored profiles (+ files that failed validation).",
+      "properties": {
+        "method": {
+          "const": "profiles",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Stored profile, or a default one for an installed Steam game.",
+      "properties": {
+        "method": {
+          "const": "get_profile",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "save_profile",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "profile": {
+              "$ref": "#/$defs/Profile"
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "delete_profile",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Dry run: what would be executed. No side effects.",
+      "properties": {
+        "method": {
+          "const": "plan_launch",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Execute the launch plan. Clients must only send this on explicit user action.",
+      "properties": {
+        "method": {
+          "const": "launch",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "shader_caches",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Anti-cheat detection + assessment for one installed Steam game.",
+      "properties": {
+        "method": {
+          "const": "anti_cheat",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "appid": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "appid"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Same, for every installed game.",
+      "properties": {
+        "method": {
+          "const": "anti_cheat_all",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "compat_reports",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "appid": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "appid"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Add a community report. Environment fields are filled in by the daemon if absent.",
+      "properties": {
+        "method": {
+          "const": "add_report",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "report": {
+              "$ref": "#/$defs/NewReport"
+            }
+          },
+          "required": [
+            "report"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Static analysis of one PE file (never executed).",
+      "properties": {
+        "method": {
+          "const": "analyze_driver",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Summarise every .sys under a directory.",
+      "properties": {
+        "method": {
+          "const": "scan_drivers",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "dir": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dir"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "kernel_capabilities",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Launch a game and observe it (blocking for up to startup_timeout + duration).",
+      "properties": {
+        "method": {
+          "const": "smoke_test",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "duration_s": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "stop_after": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "duration_s"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "test_runs",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "appid": {
+              "default": null,
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Human verification of a recorded run -> verified_test report.",
+      "properties": {
+        "method": {
+          "const": "verify_run",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "anticheat": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            },
+            "run_id": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "run_id",
+            "status",
+            "notes"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "export_reports",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "import_reports",
+          "type": "string"
+        },
+        "params": {
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "method": {
+          "const": "report_key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Request"
+}

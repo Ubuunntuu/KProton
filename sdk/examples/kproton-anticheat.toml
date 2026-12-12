@@ -1,0 +1,13 @@
+# Example developer manifest. Ship as `kproton-anticheat.toml` in the game's install root.
+# Validate with:  kproton manifest-check kproton-anticheat.toml
+# Schema:         documentation/schemas/anticheat-manifest.schema.json
+spec_version = 1
+
+[[entries]]
+anticheat = "easy_anti_cheat"
+status = "supported_with_developer_configuration"
+mode = "proton_runtime"
+required_steam_runtime = 1826330
+min_proton = "9.0"
+reference_url = "https://example.com/our-game/linux"
+notes = "EAC Proton support is enabled for the live build; test servers are Windows-only."

@@ -7,13 +7,15 @@
 //! raise a game from "unknown" to the declared status with source "developer";
 //! it is never treated as a verified test.
 use crate::{AntiCheat, SupportStatus};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub const FILE_NAME: &str = "kproton-anticheat.toml";
 pub const SPEC_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// KProton Anti-Cheat Bridge developer manifest (`kproton-anticheat.toml`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub spec_version: u32,
@@ -21,7 +23,7 @@ pub struct Manifest {
     pub entries: Vec<Entry>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub anticheat: AntiCheat,
@@ -41,7 +43,7 @@ pub struct Entry {
     pub notes: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     /// Vendor's official Proton runtime (EAC/BattlEye via Steam runtime tool).

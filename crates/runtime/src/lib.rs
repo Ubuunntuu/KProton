@@ -8,3 +8,4 @@ pub mod wine;
 pub mod profile;
 pub mod launch;
 pub mod cache;
+pub mod harness;

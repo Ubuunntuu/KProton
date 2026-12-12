@@ -22,6 +22,15 @@
   are rejected. Compat tools that declare an `install_path` outside their own directory are ignored.
 - The systemd unit sets `NoNewPrivileges` and `RestrictAddressFamilies`.
 
+- **Report bundles are ed25519-signed.** The per-user key is stored 0600 in a 0700
+  directory, and KProton refuses to use a key file that other users can read. Imported
+  reports are forced to "community" by a database trigger, so they can never appear as
+  verified.
+- **Smoke tests read only the user's own processes** (`/proc/<pid>/environ`, filtered by
+  UID). They send only SIGTERM, and only when `--stop` is given.
+- **The Control Center starts `kprotond` from its own install directory or `PATH`.** No
+  privileges are involved.
+
 ## Planned
 - Signature and hash checks for downloaded runtimes (GE-Proton publishes sha512sum files).
 - bubblewrap/pressure-vessel sandboxing for game environments.

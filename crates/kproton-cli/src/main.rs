@@ -19,7 +19,17 @@ const USAGE: &str = "usage: kproton [--json] [--offline] <command>
                            unsupported | unknown); env is filled in automatically
   driver <file.sys>        static PE analysis + NT→Linux research map (never executed)
   drivers <dir>            analyse every .sys under a directory
-  kernel                   Linux kernel capabilities";
+  kernel                   Linux kernel capabilities
+  test <id> [secs] [--stop]  smoke test: launch, check it runs <secs> (default 60);
+                           --stop sends SIGTERM to the game afterwards
+  runs [appid]             recorded test runs
+  verify <run_id> <status> <notes...>
+                           assess a recorded run -> verified_test report
+  export-reports <file>    write a signed bundle of your local reports
+  import-reports <file>    import a bundle (stored as unverified community reports)
+  report-key               show your report-signing key fingerprint
+  manifest-check <file>    validate a kproton-anticheat.toml (developer SDK)
+  schemas <dir>            write JSON Schemas (IPC, manifest, profile) to <dir>";
 
 fn via_daemon(req: &Request) -> Option<serde_json::Value> {
     let sock = kproton_core::paths::runtime_dir()?.join("kprotond.sock");
@@ -47,6 +57,31 @@ fn main() {
     let pos: Vec<&str> = args.iter().filter(|a| !a.starts_with("--")).map(String::as_str).collect();
     let cmd = pos.first().copied().unwrap_or("status");
     let arg = |n: &str| pos.get(1).map(|s| s.to_string()).unwrap_or_else(|| { eprintln!("missing <{n}>\n{USAGE}"); std::process::exit(2) });
+    // Offline-only developer tools.
+    match cmd {
+        "manifest-check" => {
+            let f = arg("file");
+            let s = std::fs::read_to_string(&f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(1) });
+            match kproton_anticheat::manifest::parse(&s) {
+                Ok(m) => {
+                    println!("OK: {} entr{} (spec v{})", m.entries.len(), if m.entries.len() == 1 { "y" } else { "ies" }, m.spec_version);
+                    for e in &m.entries { println!("  {} -> {} via {:?}", e.anticheat.display(), e.status.as_str(), e.mode); }
+                    return;
+                }
+                Err(e) => { eprintln!("INVALID: {e}"); std::process::exit(1) }
+            }
+        }
+        "schemas" => {
+            let d = std::path::PathBuf::from(arg("dir"));
+            std::fs::create_dir_all(&d).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+            for (name, v) in kproton_ipc::schemas() {
+                std::fs::write(d.join(name), serde_json::to_string_pretty(&v).unwrap() + "\n").unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+                println!("wrote {}", d.join(name).display());
+            }
+            return;
+        }
+        _ => {}
+    }
     let req = match cmd {
         "profiles" => Request::Profiles,
         "profile" => Request::GetProfile { id: arg("id") },
@@ -54,6 +89,16 @@ fn main() {
         "launch" => Request::Launch { id: arg("id") },
         "caches" => Request::ShaderCaches,
         "kernel" => Request::KernelCapabilities,
+        "test" => Request::SmokeTest { id: arg("id"), duration_s: pos.get(2).and_then(|s| s.parse().ok()).unwrap_or(60), stop_after: args.iter().any(|a| a == "--stop") },
+        "runs" => Request::TestRuns { appid: pos.get(1).and_then(|s| s.parse().ok()) },
+        "verify" => {
+            let run_id = arg("run_id").parse().unwrap_or_else(|_| { eprintln!("bad run id"); std::process::exit(2) });
+            let (Some(status), notes) = (pos.get(2), pos.get(3..).map(|n| n.join(" ")).unwrap_or_default()) else { eprintln!("{USAGE}"); std::process::exit(2) };
+            Request::VerifyRun { run_id, status: status.to_string(), anticheat: None, notes }
+        }
+        "export-reports" => Request::ExportReports { path: std::path::absolute(arg("file")).unwrap_or_default() },
+        "import-reports" => Request::ImportReports { path: std::path::absolute(arg("file")).unwrap_or_default() },
+        "report-key" => Request::ReportKey,
         "driver" => Request::AnalyzeDriver { path: std::path::absolute(arg("file")).unwrap_or_default() },
         "drivers" => Request::ScanDrivers { dir: std::path::absolute(arg("dir")).unwrap_or_default() },
         "anticheat" => match pos.get(1) {

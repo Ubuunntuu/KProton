@@ -129,6 +129,50 @@ fn require_abs(p: &std::path::Path) -> Result<(), String> {
     if p.is_absolute() { Ok(()) } else { Err("path must be absolute".into()) }
 }
 
+fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+
+fn key_path() -> Result<std::path::PathBuf, String> { Ok(kproton_core::paths::data_dir().ok_or("no data dir")?.join("keys/report-signing.key")) }
+
+fn smoke_test(id: &str, duration_s: u64, stop_after: bool, cfg: &Config) -> Result<Value, String> {
+    use kproton_runtime::{harness, profile::GameSource};
+    if !(5..=3600).contains(&duration_s) { return Err("duration must be 5..=3600 seconds".into()); }
+    let prof = get_profile(id, cfg)?;
+    let plan = launch_plan(id, cfg)?;
+    let started = now();
+    let dir = kproton_core::paths::state_dir().ok_or("no state dir")?.join("tests");
+    let game_log = dir.join(format!("game-{id}-{started}.log"));
+    let launched = launch::execute(&plan, &game_log).map_err(|e| format!("failed to start: {e}"))?;
+    let target = match prof.source { GameSource::Steam { appid } => harness::Target::SteamAppId(appid), GameSource::NonSteam { .. } => harness::Target::Pid(launched.pid) };
+    let hcfg = harness::SmokeConfig { duration: std::time::Duration::from_secs(duration_s), stop_after, ..Default::default() };
+    #[cfg(feature = "nvml")]
+    let nv = kproton_graphics::nvidia::Nvml::init().ok();
+    let result = harness::observe(target, &hcfg, || {
+        #[cfg(feature = "nvml")]
+        { nv.as_ref().map(|n| json!(n.sample().iter().map(|g| json!({"gpu": g.gpu_util_percent, "vram": g.vram_used_bytes})).collect::<Vec<_>>())) }
+        #[cfg(not(feature = "nvml"))]
+        { None }
+    });
+    let finished = now();
+    let record = json!({
+        "kproton_version": env!("CARGO_PKG_VERSION"), "profile": prof, "plan": plan, "started_at": started, "finished_at": finished,
+        "system": kproton_system::detect(), "graphics": kproton_graphics::detect(), "game_output_log": game_log, "result": result,
+    });
+    let log = dir.join(format!("run-{id}-{started}.json"));
+    std::fs::write(&log, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let run_id = match prof.source {
+        GameSource::Steam { appid } => Some(open_db()?.record_run(&kproton_compatdb::NewTestRun {
+            steam_appid: appid, game_name: prof.name.clone(), profile_id: Some(prof.id.clone()),
+            runtime: games(cfg).into_iter().find(|g| g.app.appid == appid).and_then(|g| g.steam_compat_tool).or(Some("steam-default".into())),
+            started_at: started, finished_at: Some(finished), exit_code: None, log_path: log.display().to_string(),
+            outcome: result.outcome.as_str().into(), notes: result.reason.clone(), result_json: serde_json::to_string(&result).ok(),
+        }).map_err(|e| e.to_string())?),
+        // The database keys games by Steam app id; non-Steam runs are logged but not recorded.
+        GameSource::NonSteam { .. } => None,
+    };
+    Ok(json!({ "run_id": run_id, "log": log, "outcome": result.outcome, "reason": result.reason, "found_after_ms": result.found_after_ms,
+               "ran_for_ms": result.ran_for_ms, "peak_rss_kib": result.peak_rss_kib, "stopped_by_harness": result.stopped_by_harness }))
+}
+
 fn store() -> Result<ProfileStore, String> { ProfileStore::default_store().ok_or_else(|| "no data directory ($HOME unset)".into()) }
 
 pub fn get_profile(id: &str, cfg: &Config) -> Result<Profile, String> {
@@ -222,6 +266,35 @@ pub fn handle(req: &Request, cfg: &Config) -> Result<Value, String> {
                 Err(e) => json!({ "path": f, "error": e.to_string() }),
             }).collect();
             Ok(json!({ "dir": dir, "count": rows.len(), "drivers": rows }))
+        }
+        Request::SmokeTest { id, duration_s, stop_after } => smoke_test(id, *duration_s, *stop_after, cfg),
+        Request::TestRuns { appid } => to(serde_json::to_value(open_db()?.runs(*appid).map_err(|e| e.to_string())?)),
+        Request::VerifyRun { run_id, status, anticheat, notes } => {
+            let id = open_db()?.verify_run(*run_id, status, anticheat.as_deref(), notes).map_err(|e| e.to_string())?;
+            Ok(json!({ "report_id": id }))
+        }
+        Request::ReportKey => {
+            let k = kproton_compatdb::bundle::load_or_create_key(&key_path()?).map_err(|e| e.to_string())?;
+            let hexk: String = k.verifying_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+            Ok(json!({ "public_key": hexk, "fingerprint": kproton_compatdb::bundle::fingerprint(&hexk) }))
+        }
+        Request::ExportReports { path } => {
+            require_abs(path)?;
+            if path.exists() { return Err(format!("{} already exists; refusing to overwrite", path.display())); }
+            let k = kproton_compatdb::bundle::load_or_create_key(&key_path()?).map_err(|e| e.to_string())?;
+            let b = open_db()?.export_bundle(&k, now()).map_err(|e| e.to_string())?;
+            std::fs::write(path, serde_json::to_vec_pretty(&b).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            Ok(json!({ "path": path, "reports": b.payload.reports.len(), "signer": kproton_compatdb::bundle::fingerprint(&b.payload.signer) }))
+        }
+        Request::ImportReports { path } => {
+            require_abs(path)?;
+            let md = std::fs::metadata(path).map_err(|e| e.to_string())?;
+            if md.len() > 32 << 20 { return Err("bundle file too large".into()); }
+            let b: kproton_compatdb::bundle::Bundle = serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?).map_err(|e| format!("not a report bundle: {e}"))?;
+            let own = kproton_compatdb::bundle::load_or_create_key(&key_path()?).ok().map(|k| k.verifying_key());
+            let (ins, dup) = open_db()?.import_bundle(&b, own.as_ref()).map_err(|e| e.to_string())?;
+            Ok(json!({ "imported": ins, "duplicates": dup, "signer": kproton_compatdb::bundle::fingerprint(&b.payload.signer),
+                       "note": "Imported reports are stored as unverified community reports." }))
         }
         Request::KernelCapabilities => {
             let mut v = serde_json::to_value(kproton_kernel_research::linux::detect()).map_err(|e| e.to_string())?;

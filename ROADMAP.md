@@ -32,8 +32,8 @@
 - [x] SQLite compatibility DB with migrations, five-state model and evidence precedence
 - [x] Developer integration manifest spec v1 (documentation/anticheat-bridge.md)
 - [x] Anti-Cheat page; Games page shows compat and anti-cheat status
-- [ ] Report submission UI (CLI only today)
-- [ ] Export/import of reports (signed bundles) for sharing
+- [x] Report submission UI (Games page)
+- [x] Export/import of reports (ed25519-signed bundles)
 
 ## Phase 4 — Kernel research
 - [x] PE32/PE32+ analysis (goblin): kind, subsystem, imports/exports, sections, W+X, signature presence, PDB
@@ -46,4 +46,13 @@
 - [ ] Isolated experiments run only in VMs (QEMU), never on the host kernel
 
 ## Phase 5 — Platform
-- [ ] Community reports (marked separately from verified tests), automated test harness, SDK, packaging (RPM, AUR, Flatpak)
+- [x] Community reports kept separate from verified tests; imported reports are always community
+- [x] Automated smoke-test harness; human verification step creates verified reports
+- [x] Developer SDK: manifest checker, JSON Schemas, Python client, IPC protocol doc
+- [x] Packaging: user install script, RPM spec, PKGBUILD, desktop entry, systemd user unit
+- [x] CI workflow (clippy -D warnings, tests, Qt build, offscreen UI smoke)
+- [ ] Runtimes, GPU & Performance and Logs pages
+- [ ] Community server or federation for report bundles, with a key-trust model
+- [ ] umu-launcher integration and non-Steam game DB keys
+- [ ] Flatpak: not planned for kprotond, which needs host /proc, /sys and Steam access;
+      may be revisited for the UI only

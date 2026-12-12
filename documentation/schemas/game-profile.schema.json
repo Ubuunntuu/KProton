@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "DllMode": {
+      "oneOf": [
+        {
+          "enum": [
+            "native_then_builtin",
+            "builtin_then_native",
+            "disabled"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "native",
+          "description": "Native (game-supplied) DLL only.",
+          "type": "string"
+        },
+        {
+          "const": "builtin",
+          "description": "Built-in (Wine) only.",
+          "type": "string"
+        }
+      ]
+    },
+    "GameSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appid": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "steam",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "appid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Windows executable outside Steam, run with Proton directly.",
+          "properties": {
+            "exe": {
+              "type": "string"
+            },
+            "type": {
+              "const": "non_steam",
+              "type": "string"
+            },
+            "working_dir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "exe"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Graphics": {
+      "additionalProperties": false,
+      "properties": {
+        "dxvk_hud": {
+          "default": null,
+          "description": "DXVK_HUD value, e.g. \"fps,frametimes\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enable_nvapi": {
+          "default": false,
+          "description": "PROTON_ENABLE_NVAPI=1: exposes DXVK-NVAPI (DLSS/Reflex) on NVIDIA.",
+          "type": "boolean"
+        },
+        "use_wined3d": {
+          "default": false,
+          "description": "PROTON_USE_WINED3D=1: OpenGL-based D3D instead of DXVK/VKD3D-Proton.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "args": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "dll_overrides": {
+      "additionalProperties": {
+        "$ref": "#/$defs/DllMode"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "graphics": {
+      "$ref": "#/$defs/Graphics",
+      "default": {
+        "dxvk_hud": null,
+        "enable_nvapi": false,
+        "use_wined3d": false
+      }
+    },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "proton": {
+      "default": null,
+      "description": "Proton build path for non-Steam launches. Steam games use Steam's own selection.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "$ref": "#/$defs/GameSource"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "source"
+  ],
+  "title": "Profile",
+  "type": "object"
+}

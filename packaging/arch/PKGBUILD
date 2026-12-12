@@ -1,0 +1,34 @@
+# Maintainer: KProton contributors
+pkgname=kproton
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Linux gaming compatibility platform (diagnostics, runtimes, anti-cheat status)"
+arch=('x86_64')
+url="https://github.com/Ubuunntuu/KProton"
+license=('GPL-3.0-or-later')
+depends=('qt6-declarative' 'gcc-libs' 'glibc')
+makedepends=('cargo' 'cmake')
+optdepends=('steam: Steam game integration' 'wine: system Wine detection')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')  # set when a release tag exists
+
+build() {
+  cd "KProton-$pkgver"
+  cargo build --release --locked
+  cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
+  cmake --build desktop/build
+}
+
+check() {
+  cd "KProton-$pkgver"
+  cargo test --release --locked
+}
+
+package() {
+  cd "KProton-$pkgver"
+  install -Dm755 target/release/kprotond "$pkgdir/usr/bin/kprotond"
+  install -Dm755 target/release/kproton "$pkgdir/usr/bin/kproton"
+  install -Dm755 desktop/build/kproton-control-center "$pkgdir/usr/bin/kproton-control-center"
+  install -Dm644 packaging/desktop/io.github.kproton.ControlCenter.desktop "$pkgdir/usr/share/applications/io.github.kproton.ControlCenter.desktop"
+  sed 's|%h/.local/bin/kprotond|/usr/bin/kprotond|' packaging/systemd/kprotond.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/kprotond.service"
+}

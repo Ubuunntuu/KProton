@@ -1,0 +1,1 @@
+/home/admin/Documents/projects/KProton/desktop/build-release/kproton-control-center_autogen/include/../UVLADIE3JM/moc_DaemonClient.cpp.json

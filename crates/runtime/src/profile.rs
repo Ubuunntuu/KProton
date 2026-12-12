@@ -1,5 +1,6 @@
 //! Per-game profiles, stored as TOML in `$XDG_DATA_HOME/kproton/profiles/<id>.toml`.
 //! Profiles live in KProton's own directory; game and Steam files are never written.
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ pub enum ProfileError {
     #[error("parse: {0}")] Parse(#[from] toml::de::Error),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GameSource {
     Steam { appid: u32 },
@@ -20,7 +21,7 @@ pub enum GameSource {
     NonSteam { exe: PathBuf, working_dir: Option<PathBuf> },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DllMode {
     /// Native (game-supplied) DLL only.
@@ -38,7 +39,7 @@ impl DllMode {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Graphics {
     /// PROTON_USE_WINED3D=1: OpenGL-based D3D instead of DXVK/VKD3D-Proton.
@@ -49,7 +50,7 @@ pub struct Graphics {
     pub dxvk_hud: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub id: String,

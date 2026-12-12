@@ -1,0 +1,13 @@
+module KProton
+typeinfo kproton-control-center.qmltypes
+prefer :/qt/qml/KProton/
+Main 1.0 qml/Main.qml
+DashboardPage 1.0 qml/DashboardPage.qml
+InfoCard 1.0 qml/InfoCard.qml
+GamesPage 1.0 qml/GamesPage.qml
+Toggle 1.0 qml/Toggle.qml
+AntiCheatPage 1.0 qml/AntiCheatPage.qml
+StatusBadge 1.0 qml/StatusBadge.qml
+KernelResearchPage 1.0 qml/KernelResearchPage.qml
+depends QtQuick
+

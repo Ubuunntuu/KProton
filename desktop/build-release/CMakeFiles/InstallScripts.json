@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/admin/Documents/projects/KProton/desktop/build-release/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

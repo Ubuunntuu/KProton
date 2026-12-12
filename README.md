@@ -41,12 +41,24 @@ Linux/Proton mechanisms. See [SECURITY.md](SECURITY.md).
   structure, driver model, and the NT → Linux research map. See
   [documentation/kernel-research.md](documentation/kernel-research.md).
 - Linux kernel capability report (`kproton kernel`).
+- Automated smoke tests (`kproton test`) with human verification (`kproton verify`). See
+  [documentation/testing.md](documentation/testing.md).
+- Signed report sharing (`kproton export-reports`, `import-reports`). Imported reports are
+  always shown as unverified community data.
+- Developer SDK: `kproton manifest-check`, JSON Schemas in `documentation/schemas/`, a Python
+  client in `sdk/python/`, and [documentation/ipc-protocol.md](documentation/ipc-protocol.md).
 - `kprotond`: a per-user daemon on a 0600 Unix socket that rejects connections from other
   users (SO_PEERCRED), using a versioned JSON-lines protocol.
 
 ## Not yet working
 The Qt/QML Control Center builds. The Dashboard, Games, Anti-Cheat and Kernel Research pages work; the other pages are not built yet.
 Anti-cheat detection, the compatibility database, game launching and PE driver analysis are all on the roadmap.
+
+## Install (per user, no root)
+```bash
+scripts/install.sh            # installs to ~/.local; prints how to enable the user service
+```
+Packages: `packaging/rpm/kproton.spec` (Fedora/Nobara) and `packaging/arch/PKGBUILD`.
 
 ## Build
 ```bash

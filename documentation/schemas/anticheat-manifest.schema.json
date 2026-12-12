@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "AntiCheat": {
+      "oneOf": [
+        {
+          "enum": [
+            "easy_anti_cheat",
+            "battleye",
+            "riot_vanguard",
+            "ea_javelin",
+            "nprotect_game_guard",
+            "xigncode3"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "vac",
+          "description": "Valve Anti-Cheat. Not file-detectable; known only from manifest/database.",
+          "type": "string"
+        },
+        {
+          "const": "ricochet",
+          "description": "Activision RICOCHET. Not file-detectable; known only from manifest/database.",
+          "type": "string"
+        }
+      ]
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "anticheat": {
+          "$ref": "#/$defs/AntiCheat"
+        },
+        "min_proton": {
+          "default": null,
+          "description": "Minimum Proton major version the developer tested, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode",
+          "description": "How the Linux support is delivered."
+        },
+        "notes": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference_url": {
+          "default": null,
+          "description": "Public URL where the developer documents Linux support.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required_steam_runtime": {
+          "default": null,
+          "description": "Required Steam runtime app id (e.g. 1826330 for Proton EAC Runtime).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SupportStatus"
+        }
+      },
+      "required": [
+        "anticheat",
+        "status",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "Mode": {
+      "oneOf": [
+        {
+          "const": "proton_runtime",
+          "description": "Vendor's official Proton runtime (EAC/BattlEye via Steam runtime tool).",
+          "type": "string"
+        },
+        {
+          "const": "native_linux",
+          "description": "Native Linux anti-cheat client shipped with a native Linux build.",
+          "type": "string"
+        },
+        {
+          "const": "server_side",
+          "description": "Server-side only; no client component required.",
+          "type": "string"
+        },
+        {
+          "const": "not_enforced_on_linux",
+          "description": "Anti-cheat disabled / not enforced on Linux clients by developer choice.",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "description": "Developer states Linux is blocked.",
+          "type": "string"
+        }
+      ]
+    },
+    "SupportStatus": {
+      "description": "The five-state support model. Ordering is from best to worst-known.",
+      "enum": [
+        "fully_supported",
+        "supported_with_developer_configuration",
+        "partially_supported",
+        "unsupported",
+        "unknown"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "KProton Anti-Cheat Bridge developer manifest (`kproton-anticheat.toml`).",
+  "properties": {
+    "entries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "type": "array"
+    },
+    "spec_version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "spec_version"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}
