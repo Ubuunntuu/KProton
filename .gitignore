@@ -1,3 +1,4 @@
 /target
 /desktop/build
 *.swp
+/desktop/build-release
