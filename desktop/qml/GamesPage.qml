@@ -11,6 +11,7 @@ Item {
     property var plan: null
     property string status: ""
     property string errorText: ""
+    property var ac: null
 
     function fmtBytes(b) {
         if (b === null || b === undefined) return "—"
@@ -19,7 +20,8 @@ Item {
         return b.toFixed(i ? 1 : 0) + " " + u[i]
     }
     function select(g) {
-        selected = g; profile = null; plan = null; status = ""; errorText = ""
+        selected = g; profile = null; plan = null; ac = null; status = ""; errorText = ""
+        client.requestWith("anti_cheat", { appid: g.appid })
         client.requestWith("get_profile", { id: g.profile_id })
     }
     function envText(env) { return Object.keys(env).map(k => k + "=" + env[k]).join("\n") }
@@ -48,6 +50,7 @@ Item {
             else if (m === "get_profile") { page.profile = d; page.client.requestWith("plan_launch", { id: d.id }) }
             else if (m === "save_profile") { page.status = "Profile saved"; page.client.requestWith("plan_launch", { id: page.profile.id }); page.client.request("games") }
             else if (m === "plan_launch") page.plan = d
+            else if (m === "anti_cheat") page.ac = d
             else if (m === "launch") page.status = "Started (pid " + d.launched.pid + "), log: " + d.launched.log
         }
         function onError(m, msg) { page.errorText = m + ": " + msg }
@@ -106,9 +109,23 @@ Item {
                         Text { text: "Steam compat tool"; color: "#8b919a" }
                         Text { text: page.selected && page.selected.steam_compat_tool ? page.selected.steam_compat_tool : "Steam default / native"; color: "#c9cdd3" }
                         Text { text: "Compatibility"; color: "#8b919a" }
-                        Text { text: "Unknown — no tested data yet (database arrives in Phase 3)"; color: "#d0a24a" }
+                        RowLayout {
+                            StatusBadge { status: page.selected && page.selected.compat ? page.selected.compat.status : "unknown" }
+                            Text {
+                                color: "#8b919a"; font.pixelSize: 12
+                                text: { const c = page.selected ? page.selected.compat : null
+                                        if (!c || !c.source) return "no reports in local database"
+                                        return "from " + c.source.replace("_", " ") + " · " + c.verified + " verified, " + c.community + " community" }
+                            }
+                        }
                         Text { text: "Anti-cheat"; color: "#8b919a" }
-                        Text { text: "Not analysed yet (Phase 3)"; color: "#d0a24a" }
+                        RowLayout {
+                            StatusBadge { visible: page.ac && page.ac.overall !== null; status: page.ac && page.ac.overall ? page.ac.overall : "unknown" }
+                            Text {
+                                color: "#c9cdd3"; font.pixelSize: 12
+                                text: !page.ac ? "scanning…" : page.ac.assessments.length ? page.ac.assessments.map(a => a.name).join(", ") : "none detected in game files"
+                            }
+                        }
                     }
                     Rectangle { Layout.fillWidth: true; height: 1; color: "#2f333a" }
                     Text { text: "Profile"; color: "#e6e8eb"; font.pixelSize: 16 }

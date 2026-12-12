@@ -10,7 +10,13 @@ const USAGE: &str = "usage: kproton [--json] [--offline] <command>
   profile <id>             show profile (default for steam-<appid>)
   profile-import <file>    validate and store a profile TOML
   plan <id>                show what launching would run (no side effects)
-  launch <id>              launch the game";
+  launch <id>              launch the game
+  anticheat [appid]        detect + assess anti-cheat (all games if no appid)
+  reports <appid>          compatibility reports from the local database
+  report <appid> <status> <notes...>
+                           add a COMMUNITY report (status: fully_supported |
+                           supported_with_developer_configuration | partially_supported |
+                           unsupported | unknown); env is filled in automatically";
 
 fn via_daemon(req: &Request) -> Option<serde_json::Value> {
     let sock = kproton_core::paths::runtime_dir()?.join("kprotond.sock");
@@ -44,6 +50,18 @@ fn main() {
         "plan" => Request::PlanLaunch { id: arg("id") },
         "launch" => Request::Launch { id: arg("id") },
         "caches" => Request::ShaderCaches,
+        "anticheat" => match pos.get(1) {
+            Some(a) => Request::AntiCheat { appid: a.parse().unwrap_or_else(|_| { eprintln!("bad appid"); std::process::exit(2) }) },
+            None => Request::AntiCheatAll,
+        },
+        "reports" => Request::CompatReports { appid: arg("appid").parse().unwrap_or_else(|_| { eprintln!("bad appid"); std::process::exit(2) }) },
+        "report" => {
+            let appid: u32 = arg("appid").parse().unwrap_or_else(|_| { eprintln!("bad appid"); std::process::exit(2) });
+            let (Some(status), notes) = (pos.get(2), pos.get(3..).map(|n| n.join(" ")).unwrap_or_default()) else { eprintln!("{USAGE}"); std::process::exit(2) };
+            let name = handlers::games(&Config::default()).into_iter().find(|g| g.app.appid == appid).map(|g| g.app.name).unwrap_or_else(|| format!("App {appid}"));
+            Request::AddReport { report: kproton_compatdb::NewReport { steam_appid: appid, game_name: name, source: "community".into(), status: status.to_string(),
+                anticheat: None, runtime: None, distro: None, kernel: None, gpu: None, gpu_driver: None, notes, evidence: None } }
+        }
         "profile-import" => {
             let f = arg("file");
             let s = std::fs::read_to_string(&f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(1) });

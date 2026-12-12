@@ -27,11 +27,13 @@
 - [ ] GE-Proton downloads with sha512 verification
 
 ## Phase 3 — Anti-cheat
-- [ ] Detect EAC (`EasyAntiCheat/`, `*_EAC.exe`, settings json), BattlEye (`BattlEye/`, `BEService`),
-  and known kernel anti-cheat (Vanguard `vgk.sys`, RICOCHET, Javelin) from game files
-- [ ] Detect the Steam "Proton EasyAntiCheat Runtime" (appid 1826330) and "Proton BattlEye Runtime" (1161040)
-- [ ] SQLite compatibility DB (rusqlite plus migrations) with a five-state support model and evidence on every claim
-- [ ] Developer integration spec (documentation/anticheat-bridge.md)
+- [x] File-signature detection: EAC, BattlEye, Vanguard, Javelin, GameGuard, XIGNCODE3
+- [x] Check for the Proton EAC (1826330) and BattlEye (1161040) runtimes
+- [x] SQLite compatibility DB with migrations, five-state model and evidence precedence
+- [x] Developer integration manifest spec v1 (documentation/anticheat-bridge.md)
+- [x] Anti-Cheat page; Games page shows compat and anti-cheat status
+- [ ] Report submission UI (CLI only today)
+- [ ] Export/import of reports (signed bundles) for sharing
 
 ## Phase 4 — Kernel research
 - [ ] PE32/PE32+ parser (`goblin` or `object` crate) for `.sys` files: subsystem=NATIVE, imports

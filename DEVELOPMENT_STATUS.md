@@ -1,4 +1,4 @@
-# Development Status — 2026-12-12 (Phase 2 in progress)
+# Development Status — 2026-12-12 (Phase 3 core done)
 
 | Component | State | Tested how |
 |---|---|---|
@@ -11,12 +11,22 @@
 | runtime: shader caches | Working (read-only sizes) | unit test; real run: CS2 9.7 GiB, NVIDIA GLCache, Mesa cache |
 | ipc + kprotond | Working | 3 protocol tests; manual round trip, version-mismatch rejection, socket perms checked |
 | kproton CLI | Working | manual |
-| desktop (Qt/QML) | Dashboard + Games page working; other pages not implemented | Built with Qt 6 on Nobara; offscreen render via `--screenshot` showed live daemon data |
-| anti-cheat bridge | Not started | |
-| compatibility DB | Not started | |
+| desktop (Qt/QML) | Dashboard, Games and Anti-Cheat pages working; other pages not implemented | Built with Qt 6 on Nobara; offscreen render via `--screenshot` showed live daemon data |
+| anti-cheat bridge: detection | Working (file signatures) | unit tests incl. symlink/depth limits; real scan of CS2 (3262 entries, ~10 ms); fake EAC/Vanguard library |
+| anti-cheat bridge: manifest + assessment | Working | precedence, validation and manifest-only tests; end-to-end via CLI |
+| compatibility DB (SQLite) | Working, ships empty | migrations, newer-schema refusal, SQL CHECK blocks verified rows without a test run |
 | kernel research | Not started | |
 
 ## Known limitations
+- **Anti-cheat signatures are filename-based.** A renamed or relocated component won't be
+  detected. VAC and RICOCHET are not file-detectable at all.
+- **EAC/BattlEye status stays `unknown` without evidence.** The files cannot show whether a
+  developer enabled Proton support.
+- **Vanguard is marked `unsupported` from its documented architecture, not a per-game test.**
+  The UI labels it that way.
+- **There is no automated test harness yet that produces verified results.** `record_test`
+  exists in the DB API and requires a log file, but nothing calls it yet (Phase 5).
+- **There is no remote/community sync.** Reports stay local.
 - **Steam games and profile env:** `steam -applaunch` does not forward KProton's
   environment. KProton generates the equivalent Steam "Launch Options" string for you to
   paste. It deliberately does not edit Steam's `localconfig.vdf`.

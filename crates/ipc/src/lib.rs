@@ -30,6 +30,13 @@ pub enum Request {
     /// Execute the launch plan. Clients must only send this on explicit user action.
     Launch { id: String },
     ShaderCaches,
+    /// Anti-cheat detection + assessment for one installed Steam game.
+    AntiCheat { appid: u32 },
+    /// Same, for every installed game.
+    AntiCheatAll,
+    CompatReports { appid: u32 },
+    /// Add a community report. Environment fields are filled in by the daemon if absent.
+    AddReport { report: kproton_compatdb::NewReport },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

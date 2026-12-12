@@ -30,11 +30,18 @@ Linux/Proton mechanisms. See [SECURITY.md](SECURITY.md).
   `~/.local/state/kproton/logs`. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for how
   the Steam and non-Steam launch paths differ.
 - Shader cache sizes (`kproton caches`).
+- Anti-cheat detection and assessment (`kproton anticheat`). Uses a five-state model where
+  every status shows its evidence basis. See
+  [documentation/anticheat-bridge.md](documentation/anticheat-bridge.md) for the developer
+  integration manifest.
+- A local SQLite compatibility database, which ships empty. Community reports are added with
+  `kproton report <appid> <status> <notes>`. Verified results require a recorded test run
+  with a log.
 - `kprotond`: a per-user daemon on a 0600 Unix socket that rejects connections from other
   users (SO_PEERCRED), using a versioned JSON-lines protocol.
 
 ## Not yet working
-The Qt/QML Control Center builds. The Dashboard and Games pages work; the other pages are not built yet.
+The Qt/QML Control Center builds. The Dashboard, Games and Anti-Cheat pages work; the other pages are not built yet.
 Anti-cheat detection, the compatibility database, game launching and PE driver analysis are all on the roadmap.
 
 ## Build
@@ -55,7 +62,9 @@ cmake -S desktop -B desktop/build && cmake --build desktop/build
 | `crates/core` | Config (validated TOML), XDG paths, structured logging |
 | `crates/system-integration` | distro, kernel and hardware detection (procfs/sysfs, no privileges) |
 | `crates/graphics` | DRM GPUs, NVIDIA/NVML, Vulkan ICDs |
-| `crates/runtime` | VDF parser, Steam, Proton, Wine |
+| `crates/runtime` | VDF parser, Steam, Proton, Wine, profiles, launching, caches |
+| `crates/anticheat-bridge` | anti-cheat detection, developer manifest, assessment |
+| `crates/compatibility-database` | SQLite schema, migrations, reports |
 | `crates/ipc` | protocol and request handlers |
 | `crates/kprotond` | per-user daemon |
 | `crates/kproton-cli` | `kproton` CLI |

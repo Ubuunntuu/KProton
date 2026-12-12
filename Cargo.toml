@@ -23,6 +23,8 @@ kproton-system = { path = "crates/system-integration" }
 kproton-graphics = { path = "crates/graphics" }
 kproton-runtime = { path = "crates/runtime" }
 kproton-ipc = { path = "crates/ipc" }
+kproton-anticheat = { path = "crates/anticheat-bridge" }
+kproton-compatdb = { path = "crates/compatibility-database" }
 
 [profile.release]
 lto = "thin"
