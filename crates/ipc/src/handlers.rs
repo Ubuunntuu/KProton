@@ -118,6 +118,17 @@ fn fill_env(r: &mut kproton_compatdb::NewReport) {
     if r.gpu_driver.is_none() { r.gpu_driver = gfx.nvidia_driver; }
 }
 
+fn wine_exports() -> (Option<std::path::PathBuf>, Option<std::collections::BTreeSet<String>>) {
+    use kproton_kernel_research::scan;
+    let dir = scan::find_wine_driver_dirs().into_iter().next();
+    let ex = dir.as_deref().and_then(scan::wine_kernel_exports);
+    (dir, ex)
+}
+
+fn require_abs(p: &std::path::Path) -> Result<(), String> {
+    if p.is_absolute() { Ok(()) } else { Err("path must be absolute".into()) }
+}
+
 fn store() -> Result<ProfileStore, String> { ProfileStore::default_store().ok_or_else(|| "no data directory ($HOME unset)".into()) }
 
 pub fn get_profile(id: &str, cfg: &Config) -> Result<Profile, String> {
@@ -186,6 +197,36 @@ pub fn handle(req: &Request, cfg: &Config) -> Result<Value, String> {
             fill_env(&mut r);
             let id = open_db()?.add_report(&r).map_err(|e| e.to_string())?;
             Ok(json!({ "report_id": id }))
+        }
+        Request::AnalyzeDriver { path } => {
+            use kproton_kernel_research::{ntmap, pe};
+            require_abs(path)?;
+            let a = pe::analyze_file(path).map_err(|e| e.to_string())?;
+            let (wdir, wex) = wine_exports();
+            let research = ntmap::research(&a.imports, wex.as_ref());
+            Ok(json!({ "path": path, "analysis": a, "research": research, "wine_reference": wdir }))
+        }
+        Request::ScanDrivers { dir } => {
+            use kproton_kernel_research::{ntmap, pe, scan};
+            require_abs(dir)?;
+            let (_, wex) = wine_exports();
+            let files = scan::find_sys_files(dir, 2000);
+            let rows: Vec<Value> = files.iter().map(|f| match pe::analyze_file(f) {
+                Ok(a) => {
+                    let r = ntmap::research(&a.imports, wex.as_ref());
+                    json!({ "path": f, "kind": a.kind, "models": a.driver_models, "machine": a.machine, "origin": a.origin,
+                            "signed": a.has_embedded_signature, "kernel_imports": r.kernel_import_total,
+                            "wine_exported": r.exported_by_wine_total, "worst_feasibility": r.worst_feasibility,
+                            "privileged_apis": r.privileged_introspection_apis.len() })
+                }
+                Err(e) => json!({ "path": f, "error": e.to_string() }),
+            }).collect();
+            Ok(json!({ "dir": dir, "count": rows.len(), "drivers": rows }))
+        }
+        Request::KernelCapabilities => {
+            let mut v = serde_json::to_value(kproton_kernel_research::linux::detect()).map_err(|e| e.to_string())?;
+            v["wine_driver_dirs"] = json!(kproton_kernel_research::scan::find_wine_driver_dirs());
+            Ok(v)
         }
         Request::ShaderCaches => {
             let home = kproton_core::paths::home().unwrap_or_default();

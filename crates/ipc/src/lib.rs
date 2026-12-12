@@ -37,6 +37,11 @@ pub enum Request {
     CompatReports { appid: u32 },
     /// Add a community report. Environment fields are filled in by the daemon if absent.
     AddReport { report: kproton_compatdb::NewReport },
+    /// Static analysis of one PE file (never executed).
+    AnalyzeDriver { path: std::path::PathBuf },
+    /// Summarise every .sys under a directory.
+    ScanDrivers { dir: std::path::PathBuf },
+    KernelCapabilities,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

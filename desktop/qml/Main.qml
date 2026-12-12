@@ -24,7 +24,7 @@ ApplicationWindow {
                 // Pages beyond Dashboard are not implemented yet; they are listed
                 // disabled rather than shown as working.
                 model: [ {t: "Dashboard", ok: true}, {t: "Games", ok: true}, {t: "Anti-Cheat", ok: true},
-                         {t: "Kernel Research", ok: false}, {t: "Runtimes", ok: false},
+                         {t: "Kernel Research", ok: true}, {t: "Runtimes", ok: false},
                          {t: "GPU & Performance", ok: false}, {t: "Logs", ok: false} ]
                 delegate: Rectangle {
                     required property var modelData
@@ -55,6 +55,7 @@ ApplicationWindow {
             // Loader: page is only built (and only queries the daemon) when opened.
             Loader { active: nav.currentIndex === 1; sourceComponent: GamesPage { client: daemon } }
             Loader { active: nav.currentIndex === 2; sourceComponent: AntiCheatPage { client: daemon } }
+            Loader { active: nav.currentIndex === 3; sourceComponent: KernelResearchPage { client: daemon } }
         }
     }
 }

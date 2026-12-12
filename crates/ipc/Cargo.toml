@@ -14,6 +14,7 @@ kproton-runtime.workspace = true
 kproton-core.workspace = true
 kproton-anticheat.workspace = true
 kproton-compatdb.workspace = true
+kproton-kernel-research.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

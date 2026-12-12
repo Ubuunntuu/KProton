@@ -36,10 +36,13 @@
 - [ ] Export/import of reports (signed bundles) for sharing
 
 ## Phase 4 — Kernel research
-- [ ] PE32/PE32+ parser (`goblin` or `object` crate) for `.sys` files: subsystem=NATIVE, imports
-  from ntoskrnl.exe/hal.dll/FLTMGR.SYS/WDF01000.sys, signature presence
-- [ ] Classify drivers by import set (WDM / KMDF / minifilter / anti-cheat-like)
-- [ ] Map NT import → Linux facility table (documented research, not translation)
+- [x] PE32/PE32+ analysis (goblin): kind, subsystem, imports/exports, sections, W+X, signature presence, PDB
+- [x] Driver model classification (WDM / KMDF / minifilter / NDIS / storage / HID) and Wine builtin detection
+- [x] NT import → Linux facility research map with feasibility classes and Wine export coverage
+- [x] Linux kernel capability report (config, LSMs, module signing, Yama, KVM/QEMU)
+- [x] Kernel Research page
+- [ ] Authenticode chain verification
+- [ ] Wine stub detection (real implementation vs `__wine_stub`)
 - [ ] Isolated experiments run only in VMs (QEMU), never on the host kernel
 
 ## Phase 5 — Platform

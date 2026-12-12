@@ -37,11 +37,15 @@ Linux/Proton mechanisms. See [SECURITY.md](SECURITY.md).
 - A local SQLite compatibility database, which ships empty. Community reports are added with
   `kproton report <appid> <status> <notes>`. Verified results require a recorded test run
   with a log.
+- Windows driver static analysis (`kproton driver <file.sys>`, `kproton drivers <dir>`): PE
+  structure, driver model, and the NT → Linux research map. See
+  [documentation/kernel-research.md](documentation/kernel-research.md).
+- Linux kernel capability report (`kproton kernel`).
 - `kprotond`: a per-user daemon on a 0600 Unix socket that rejects connections from other
   users (SO_PEERCRED), using a versioned JSON-lines protocol.
 
 ## Not yet working
-The Qt/QML Control Center builds. The Dashboard, Games and Anti-Cheat pages work; the other pages are not built yet.
+The Qt/QML Control Center builds. The Dashboard, Games, Anti-Cheat and Kernel Research pages work; the other pages are not built yet.
 Anti-cheat detection, the compatibility database, game launching and PE driver analysis are all on the roadmap.
 
 ## Build
@@ -65,6 +69,7 @@ cmake -S desktop -B desktop/build && cmake --build desktop/build
 | `crates/runtime` | VDF parser, Steam, Proton, Wine, profiles, launching, caches |
 | `crates/anticheat-bridge` | anti-cheat detection, developer manifest, assessment |
 | `crates/compatibility-database` | SQLite schema, migrations, reports |
+| `crates/kernel-research` | PE driver analysis, NT→Linux map, kernel capabilities |
 | `crates/ipc` | protocol and request handlers |
 | `crates/kprotond` | per-user daemon |
 | `crates/kproton-cli` | `kproton` CLI |

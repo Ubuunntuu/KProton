@@ -16,7 +16,10 @@ const USAGE: &str = "usage: kproton [--json] [--offline] <command>
   report <appid> <status> <notes...>
                            add a COMMUNITY report (status: fully_supported |
                            supported_with_developer_configuration | partially_supported |
-                           unsupported | unknown); env is filled in automatically";
+                           unsupported | unknown); env is filled in automatically
+  driver <file.sys>        static PE analysis + NT→Linux research map (never executed)
+  drivers <dir>            analyse every .sys under a directory
+  kernel                   Linux kernel capabilities";
 
 fn via_daemon(req: &Request) -> Option<serde_json::Value> {
     let sock = kproton_core::paths::runtime_dir()?.join("kprotond.sock");
@@ -50,6 +53,9 @@ fn main() {
         "plan" => Request::PlanLaunch { id: arg("id") },
         "launch" => Request::Launch { id: arg("id") },
         "caches" => Request::ShaderCaches,
+        "kernel" => Request::KernelCapabilities,
+        "driver" => Request::AnalyzeDriver { path: std::path::absolute(arg("file")).unwrap_or_default() },
+        "drivers" => Request::ScanDrivers { dir: std::path::absolute(arg("dir")).unwrap_or_default() },
         "anticheat" => match pos.get(1) {
             Some(a) => Request::AntiCheat { appid: a.parse().unwrap_or_else(|_| { eprintln!("bad appid"); std::process::exit(2) }) },
             None => Request::AntiCheatAll,

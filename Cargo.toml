@@ -25,6 +25,7 @@ kproton-runtime = { path = "crates/runtime" }
 kproton-ipc = { path = "crates/ipc" }
 kproton-anticheat = { path = "crates/anticheat-bridge" }
 kproton-compatdb = { path = "crates/compatibility-database" }
+kproton-kernel-research = { path = "crates/kernel-research" }
 
 [profile.release]
 lto = "thin"
