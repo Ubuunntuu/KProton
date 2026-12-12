@@ -8,7 +8,7 @@
 | runtime | Working (detection only) | 8 unit tests; manual run found GE-Proton11-14, Wine 11.22 Staging, CS2 |
 | ipc + kprotond | Working | 3 protocol tests; manual round trip, version-mismatch rejection, socket perms checked |
 | kproton CLI | Working | manual |
-| desktop (Qt/QML) | **Written, not compiled** | — (Qt6 Quick dev packages not installed) |
+| desktop (Qt/QML) | Dashboard working; other pages not implemented | Built with Qt 6 on Nobara; offscreen render via `--screenshot` showed live daemon data |
 | anti-cheat bridge | Not started | |
 | compatibility DB | Not started | |
 | kernel research | Not started | |

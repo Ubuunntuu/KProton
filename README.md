@@ -28,7 +28,7 @@ Linux/Proton mechanisms. See [SECURITY.md](SECURITY.md).
   users (SO_PEERCRED), using a versioned JSON-lines protocol.
 
 ## Not yet working
-The Qt/QML Control Center is written but has **not been compiled**. It needs `qt6-qtdeclarative-devel`.
+The Qt/QML Control Center builds, and its Dashboard shows live daemon data. Its other pages are not built yet.
 Anti-cheat detection, the compatibility database, game launching and PE driver analysis are all on the roadmap.
 
 ## Build

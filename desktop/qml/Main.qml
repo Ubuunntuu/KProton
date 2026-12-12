@@ -24,11 +24,25 @@ ApplicationWindow {
                 model: [ {t: "Dashboard", ok: true}, {t: "Games", ok: false}, {t: "Anti-Cheat", ok: false},
                          {t: "Kernel Research", ok: false}, {t: "Runtimes", ok: false},
                          {t: "GPU & Performance", ok: false}, {t: "Logs", ok: false} ]
-                delegate: ItemDelegate {
-                    width: nav.width; enabled: modelData.ok
-                    text: modelData.t + (modelData.ok ? "" : "  (planned)")
-                    highlighted: index === nav.currentIndex
-                    onClicked: nav.currentIndex = index
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    width: nav.width; height: 38
+                    readonly property bool active: index === nav.currentIndex
+                    color: active ? "#262a31" : (ma.containsMouse && modelData.ok ? "#1e2126" : "transparent")
+                    Rectangle { visible: parent.active; width: 3; height: parent.height; color: win.accent }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter; x: 18
+                        text: modelData.t; textFormat: Text.PlainText
+                        color: !modelData.ok ? "#5b616a" : (parent.active ? "#e6e8eb" : "#aab0b8")
+                        font.pixelSize: 14
+                    }
+                    Text {
+                        visible: !modelData.ok; anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right; anchors.rightMargin: 12
+                        text: "planned"; color: "#4a4f57"; font.pixelSize: 11
+                    }
+                    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: modelData.ok; onClicked: nav.currentIndex = index }
                 }
             }
         }

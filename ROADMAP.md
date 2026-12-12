@@ -7,7 +7,8 @@
 - [x] CPU, RAM and session detection
 - [x] GPU (DRM sysfs), NVIDIA driver, Vulkan ICDs, NVML sampling
 - [x] Per-user daemon and versioned IPC; CLI
-- [ ] Qt/QML Control Center compiled and tested (source written; Qt Quick dev packages missing)
+- [x] Qt/QML Control Center: Dashboard compiled and rendering live daemon data
+- [ ] Remaining Control Center pages
 - [ ] CI (GitHub Actions: fmt, clippy, test)
 - [ ] Integration tests against a fixture Steam tree
 
