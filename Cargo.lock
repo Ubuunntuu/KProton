@@ -141,6 +141,7 @@ dependencies = [
  "kproton-runtime",
  "kproton-system",
  "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -186,9 +187,11 @@ dependencies = [
 name = "kproton-runtime"
 version = "0.1.0"
 dependencies = [
+ "kproton-core",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
+ "toml",
  "tracing",
 ]
 

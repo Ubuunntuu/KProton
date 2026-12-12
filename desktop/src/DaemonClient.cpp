@@ -17,11 +17,14 @@ void DaemonClient::reconnect() {
     m_sock.connectToServer(rt + QStringLiteral("/kproton/kprotond.sock"));
 }
 
-void DaemonClient::request(const QString &method) {
+void DaemonClient::request(const QString &method) { requestWith(method, {}); }
+
+void DaemonClient::requestWith(const QString &method, const QVariantMap &params) {
     if (!connected()) { emit error(method, tr("kprotond is not running")); return; }
     const quint64 id = m_nextId++;
     m_pending.insert(id, method);
     QJsonObject o{{"v", kProtocolVersion}, {"id", qint64(id)}, {"method", method}};
+    if (!params.isEmpty()) o.insert("params", QJsonObject::fromVariantMap(params));
     m_sock.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n');
 }
 

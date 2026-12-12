@@ -97,8 +97,7 @@ mod tests {
     fn roundtrip() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("c/config.toml");
-        let mut c = Config::default();
-        c.log_level = "debug".into();
+        let mut c = Config { log_level: "debug".into(), ..Config::default() };
         c.extra_runtime_dirs.push("/opt/proton".into());
         c.save(&p).unwrap();
         assert_eq!(Config::load(&p).unwrap(), c);

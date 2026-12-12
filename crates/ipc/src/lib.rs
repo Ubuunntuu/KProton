@@ -19,6 +19,17 @@ pub enum Request {
     Games,
     /// One-shot live sample (CPU/RAM/NVIDIA). Clients poll only while visible.
     PerfSample,
+    /// All stored profiles (+ files that failed validation).
+    Profiles,
+    /// Stored profile, or a default one for an installed Steam game.
+    GetProfile { id: String },
+    SaveProfile { profile: kproton_runtime::profile::Profile },
+    DeleteProfile { id: String },
+    /// Dry run: what would be executed. No side effects.
+    PlanLaunch { id: String },
+    /// Execute the launch plan. Clients must only send this on explicit user action.
+    Launch { id: String },
+    ShaderCaches,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -65,6 +76,12 @@ mod tests {
         assert_eq!(code(r#"{"v":2,"id":1,"method":"ping"}"#), ErrorCode::UnsupportedVersion);
         assert_eq!(code(r#"{"v":1,"id":1,"method":"rm_rf"}"#), ErrorCode::BadRequest);
         assert_eq!(code(&"x".repeat(MAX_FRAME + 1)), ErrorCode::FrameTooLarge);
+    }
+    #[test]
+    fn params() {
+        let e = decode_request(r#"{"v":1,"id":2,"method":"get_profile","params":{"id":"steam-730"}}"#).unwrap();
+        assert_eq!(e.body, Request::GetProfile { id: "steam-730".into() });
+        assert!(decode_request(r#"{"v":1,"id":2,"method":"get_profile"}"#).is_err());
     }
     #[test]
     fn roundtrip_request() {

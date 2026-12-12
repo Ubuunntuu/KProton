@@ -15,3 +15,4 @@ kproton-graphics.workspace = true
 kproton-runtime.workspace = true
 kproton-ipc.workspace = true
 serde_json.workspace = true
+toml.workspace = true

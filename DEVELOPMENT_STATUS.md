@@ -1,20 +1,33 @@
-# Development Status — 2026-12-12
+# Development Status — 2026-12-12 (Phase 2 in progress)
 
 | Component | State | Tested how |
 |---|---|---|
 | core (config/paths/logging) | Working | 3 unit tests |
 | system-integration | Working | 6 unit tests on fixtures, manual run on Nobara 44 |
 | graphics | Working | 3 unit tests (fake sysfs), manual run: RTX 3070, 620.70.06, NVML sample OK |
-| runtime | Working (detection only) | 8 unit tests; manual run found GE-Proton11-14, Wine 11.22 Staging, CS2 |
+| runtime: detection | Working | unit tests; manual run found GE-Proton11-14, Wine 11.22 Staging, CS2 |
+| runtime: profiles | Working | validation, store round-trip and invalid-file tests; CLI import on real system |
+| runtime: launch | Working (see limitations) | plan tests; execution test; non-Steam launch through a stand-in Proton script checked prefix/env |
+| runtime: shader caches | Working (read-only sizes) | unit test; real run: CS2 9.7 GiB, NVIDIA GLCache, Mesa cache |
 | ipc + kprotond | Working | 3 protocol tests; manual round trip, version-mismatch rejection, socket perms checked |
 | kproton CLI | Working | manual |
-| desktop (Qt/QML) | Dashboard working; other pages not implemented | Built with Qt 6 on Nobara; offscreen render via `--screenshot` showed live daemon data |
+| desktop (Qt/QML) | Dashboard + Games page working; other pages not implemented | Built with Qt 6 on Nobara; offscreen render via `--screenshot` showed live daemon data |
 | anti-cheat bridge | Not started | |
 | compatibility DB | Not started | |
 | kernel research | Not started | |
-| game launching | Not started | |
 
 ## Known limitations
+- **Steam games and profile env:** `steam -applaunch` does not forward KProton's
+  environment. KProton generates the equivalent Steam "Launch Options" string for you to
+  paste. It deliberately does not edit Steam's `localconfig.vdf`.
+- **Non-Steam games run Proton outside the Steam Linux Runtime container.** Planned fix:
+  umu-launcher integration. Real Windows games have not been launched through this path yet;
+  only a stand-in Proton script was used.
+- **App platform (native vs Windows) is not detected.** Steam keeps it in the binary
+  `appinfo.vdf`, which isn't parsed yet. For example, CS2 is native Linux.
+- No dependency management (winetricks/protontricks) or DXVK/VKD3D version diagnostics yet.
+- Profile editing in the UI covers env, args, NVAPI, WineD3D and DXVK HUD. DLL overrides
+  and the Proton path can only be set by importing a TOML file (`kproton profile-import`).
 - Official Valve Proton builds are reported by folder name. Steam's internal tool name
   (for example `proton_9`) is not resolved yet.
 - Vulkan status means "ICD manifests are installed", not "a device works". Running a live

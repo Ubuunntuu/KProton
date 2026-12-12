@@ -24,11 +24,17 @@ Linux/Proton mechanisms. See [SECURITY.md](SECURITY.md).
 - Proton detection: official Proton, `compatibilitytools.d` (GE-Proton), and user-configured
   directories, including whether DXVK and VKD3D-Proton are bundled.
 - Wine detection (`wine --version` for each binary on PATH and in `/opt`).
+- Per-game profiles (`kproton profile`, `profile-import`) with strict validation. Profiles
+  cannot set `LD_PRELOAD` and similar injection variables.
+- Launching (`kproton plan <id>` is a dry run; `kproton launch <id>`), with logs written to
+  `~/.local/state/kproton/logs`. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for how
+  the Steam and non-Steam launch paths differ.
+- Shader cache sizes (`kproton caches`).
 - `kprotond`: a per-user daemon on a 0600 Unix socket that rejects connections from other
   users (SO_PEERCRED), using a versioned JSON-lines protocol.
 
 ## Not yet working
-The Qt/QML Control Center builds, and its Dashboard shows live daemon data. Its other pages are not built yet.
+The Qt/QML Control Center builds. The Dashboard and Games pages work; the other pages are not built yet.
 Anti-cheat detection, the compatibility database, game launching and PE driver analysis are all on the roadmap.
 
 ## Build

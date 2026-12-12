@@ -14,11 +14,16 @@
 
 ## Phase 2 — Runtime
 - [x] Wine / Proton / Steam library detection (pulled forward)
-- [ ] Map official Proton to Steam internal names (`proton_experimental`, …)
-- [ ] Per-game profiles (env vars, DLL overrides, launch options) stored in KProton's own dir
-- [ ] Launch through `steam://rungameid` for Steam games and `proton run`/`umu-launcher` for
-  non-Steam ones. Evaluate umu-launcher for running Proton outside Steam rather than building our own.
-- [ ] DXVK / VKD3D-Proton version and config diagnostics, shader cache sizes
+- [x] Map official Proton to Steam internal names (heuristic from folder name)
+- [x] Per-game profiles (env vars, DLL overrides, launch options) stored in KProton's own dir
+- [x] Launch Steam games via `steam -applaunch`, plus a generated Launch Options string
+- [x] Launch non-Steam games via `proton run` with per-game prefixes
+- [ ] umu-launcher integration (Steam Linux Runtime container for non-Steam games)
+- [ ] Parse binary `appinfo.vdf` (app platform, official tool mapping)
+- [ ] Non-Steam library import (Heroic, Lutris, manual)
+- [ ] Games page: DLL override + Proton picker in UI
+- [x] Shader cache sizes
+- [ ] DXVK / VKD3D-Proton version and config diagnostics
 - [ ] GE-Proton downloads with sha512 verification
 
 ## Phase 3 — Anti-cheat

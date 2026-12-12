@@ -9,6 +9,7 @@ ApplicationWindow {
     title: "KProton Control Center"
     color: "#1b1d21"
     readonly property color accent: "#4a8fe7"
+    property int initialPage: 0
     DaemonClient { id: daemon }
 
     RowLayout {
@@ -18,10 +19,11 @@ ApplicationWindow {
             border.color: "#2a2d33"
             ListView {
                 id: nav
+                currentIndex: win.initialPage
                 anchors.fill: parent; anchors.topMargin: 16
                 // Pages beyond Dashboard are not implemented yet; they are listed
                 // disabled rather than shown as working.
-                model: [ {t: "Dashboard", ok: true}, {t: "Games", ok: false}, {t: "Anti-Cheat", ok: false},
+                model: [ {t: "Dashboard", ok: true}, {t: "Games", ok: true}, {t: "Anti-Cheat", ok: false},
                          {t: "Kernel Research", ok: false}, {t: "Runtimes", ok: false},
                          {t: "GPU & Performance", ok: false}, {t: "Logs", ok: false} ]
                 delegate: Rectangle {
@@ -46,6 +48,12 @@ ApplicationWindow {
                 }
             }
         }
-        DashboardPage { Layout.fillWidth: true; Layout.fillHeight: true; client: daemon }
+        StackLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            currentIndex: nav.currentIndex
+            DashboardPage { client: daemon }
+            // Loader: page is only built (and only queries the daemon) when opened.
+            Loader { active: nav.currentIndex === 1; sourceComponent: GamesPage { client: daemon } }
+        }
     }
 }

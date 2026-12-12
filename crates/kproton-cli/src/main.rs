@@ -4,7 +4,13 @@ use kproton_ipc::{handlers, Request};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 
-const USAGE: &str = "usage: kproton <status|system|graphics|runtimes|games|perf> [--json] [--offline]";
+const USAGE: &str = "usage: kproton [--json] [--offline] <command>
+  status | system | graphics | runtimes | games | perf | caches
+  profiles                 list stored profiles
+  profile <id>             show profile (default for steam-<appid>)
+  profile-import <file>    validate and store a profile TOML
+  plan <id>                show what launching would run (no side effects)
+  launch <id>              launch the game";
 
 fn via_daemon(req: &Request) -> Option<serde_json::Value> {
     let sock = kproton_core::paths::runtime_dir()?.join("kprotond.sock");
@@ -14,15 +20,36 @@ fn via_daemon(req: &Request) -> Option<serde_json::Value> {
     let mut line = String::new();
     BufReader::new(s).read_line(&mut line).ok()?;
     let v: serde_json::Value = serde_json::from_str(&line).ok()?;
+    if let Some(e) = v.get("error") { eprintln!("error: {}", e["message"].as_str().unwrap_or("unknown")); std::process::exit(1) }
     v.get("ok").and_then(|o| o.get("result")).cloned()
+}
+
+fn toml_parse(s: &str) -> kproton_runtime::profile::Profile {
+    match toml::from_str::<kproton_runtime::profile::Profile>(s) {
+        Ok(p) => match p.validate() { Ok(()) => p, Err(e) => { eprintln!("{e}"); std::process::exit(1) } },
+        Err(e) => { eprintln!("parse error: {e}"); std::process::exit(1) }
+    }
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let json = args.iter().any(|a| a == "--json");
     let offline = args.iter().any(|a| a == "--offline");
-    let cmd = args.iter().find(|a| !a.starts_with("--")).map(String::as_str).unwrap_or("status");
+    let pos: Vec<&str> = args.iter().filter(|a| !a.starts_with("--")).map(String::as_str).collect();
+    let cmd = pos.first().copied().unwrap_or("status");
+    let arg = |n: &str| pos.get(1).map(|s| s.to_string()).unwrap_or_else(|| { eprintln!("missing <{n}>\n{USAGE}"); std::process::exit(2) });
     let req = match cmd {
+        "profiles" => Request::Profiles,
+        "profile" => Request::GetProfile { id: arg("id") },
+        "plan" => Request::PlanLaunch { id: arg("id") },
+        "launch" => Request::Launch { id: arg("id") },
+        "caches" => Request::ShaderCaches,
+        "profile-import" => {
+            let f = arg("file");
+            let s = std::fs::read_to_string(&f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(1) });
+            let profile = toml_parse(&s);
+            Request::SaveProfile { profile }
+        }
         "status" | "system" => Request::SystemReport,
         "graphics" => Request::GraphicsReport,
         "runtimes" => Request::Runtimes,
@@ -37,7 +64,7 @@ fn main() {
     };
     let (v, src) = match (!offline).then(|| via_daemon(&req)).flatten() {
         Some(v) => (v, "kprotond"),
-        None => match handlers::handle(&req, &cfg) { Ok(v) => (v, "in-process"), Err(e) => { eprintln!("{e}"); std::process::exit(1) } },
+        None => match handlers::handle(&req, &cfg) { Ok(v) => (v, "in-process"), Err(e) => { eprintln!("error: {e}"); std::process::exit(1) } },
     };
     if json || cmd != "status" {
         println!("{}", serde_json::to_string_pretty(&v).unwrap());

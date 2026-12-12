@@ -1,7 +1,7 @@
 //! Request handlers shared by the daemon and the CLI's offline mode.
 use crate::Request;
 use kproton_core::Config;
-use kproton_runtime::{proton, steam, wine};
+use kproton_runtime::{cache, launch, profile::{Profile, ProfileStore}, proton, steam, wine};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -18,6 +18,9 @@ pub struct GameEntry {
     pub app: steam::SteamApp,
     /// Compat tool explicitly selected in Steam for this app, if any.
     pub steam_compat_tool: Option<String>,
+    pub profile_id: String,
+    pub has_profile: bool,
+    pub shader_cache_bytes: Option<u64>,
 }
 
 pub fn runtimes(cfg: &Config) -> RuntimesReport {
@@ -36,13 +39,17 @@ pub fn runtimes(cfg: &Config) -> RuntimesReport {
 pub fn games(cfg: &Config) -> Vec<GameEntry> {
     let home = kproton_core::paths::home().unwrap_or_default();
     let mut out = vec![];
+    let store = ProfileStore::default_store();
     for r in steam::find_roots(&home, &cfg.extra_steam_roots) {
         let map = steam::compat_tool_mapping(&r);
         for lib in steam::library_folders(&r) {
             for app in steam::installed_apps(&lib) {
                 if app.kind != steam::AppKind::Game { continue; }
                 let t = map.iter().find(|(id, _)| *id == app.appid).map(|(_, n)| n.clone());
-                out.push(GameEntry { app, steam_compat_tool: t });
+                let id = Profile::steam_id(app.appid);
+                let has_profile = store.as_ref().is_some_and(|s| s.dir().join(format!("{id}.toml")).is_file());
+                let shader_cache_bytes = cache::steam_app_cache(&lib, app.appid).map(|c| c.bytes);
+                out.push(GameEntry { app, steam_compat_tool: t, profile_id: id, has_profile, shader_cache_bytes });
             }
         }
     }
@@ -62,6 +69,30 @@ pub fn perf_sample() -> Value {
     json!({ "cpu_percent": a.zip(b).and_then(|(a, b)| cpu_usage(a, b)), "memory": detect_mem(), "nvidia": nv })
 }
 
+fn store() -> Result<ProfileStore, String> { ProfileStore::default_store().ok_or_else(|| "no data directory ($HOME unset)".into()) }
+
+pub fn get_profile(id: &str, cfg: &Config) -> Result<Profile, String> {
+    let st = store()?;
+    match st.load(id) {
+        Ok(p) => Ok(p),
+        Err(kproton_runtime::profile::ProfileError::NotFound(_)) => {
+            // Default profile for an installed Steam game.
+            let appid: u32 = id.strip_prefix("steam-").and_then(|n| n.parse().ok()).ok_or(format!("profile not found: {id}"))?;
+            let g = games(cfg).into_iter().find(|g| g.app.appid == appid).ok_or(format!("Steam app {appid} is not installed"))?;
+            Ok(Profile::new_steam(appid, &g.app.name))
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn launch_plan(id: &str, cfg: &Config) -> Result<launch::LaunchPlan, String> {
+    let p = get_profile(id, cfg)?;
+    let home = kproton_core::paths::home().unwrap_or_default();
+    let roots = steam::find_roots(&home, &cfg.extra_steam_roots);
+    let prefix_root = kproton_core::paths::data_dir().ok_or("no data dir")?.join("prefixes");
+    launch::plan(&p, &launch::LaunchContext { steam_root: roots.first().map(|r| r.as_path()), prefix_root: &prefix_root }).map_err(|e| e.to_string())
+}
+
 pub fn handle(req: &Request, cfg: &Config) -> Result<Value, String> {
     let to = |r: Result<Value, serde_json::Error>| r.map_err(|e| e.to_string());
     match req {
@@ -71,5 +102,26 @@ pub fn handle(req: &Request, cfg: &Config) -> Result<Value, String> {
         Request::Runtimes => to(serde_json::to_value(runtimes(cfg))),
         Request::Games => to(serde_json::to_value(games(cfg))),
         Request::PerfSample => Ok(perf_sample()),
+        Request::Profiles => {
+            let (ok, bad) = store()?.list();
+            Ok(json!({ "profiles": ok, "invalid": bad.into_iter().map(|(p, e)| json!({"path": p, "error": e})).collect::<Vec<_>>() }))
+        }
+        Request::GetProfile { id } => to(serde_json::to_value(get_profile(id, cfg)?)),
+        Request::SaveProfile { profile } => { store()?.save(profile).map_err(|e| e.to_string())?; Ok(json!({"saved": profile.id})) }
+        Request::DeleteProfile { id } => { store()?.delete(id).map_err(|e| e.to_string())?; Ok(json!({"deleted": id})) }
+        Request::PlanLaunch { id } => to(serde_json::to_value(launch_plan(id, cfg)?)),
+        Request::Launch { id } => {
+            let plan = launch_plan(id, cfg)?;
+            let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let log = kproton_core::paths::state_dir().ok_or("no state dir")?.join("logs").join(format!("launch-{id}-{ts}.log"));
+            tracing::info!(id, program = %plan.program.display(), "launching");
+            let l = launch::execute(&plan, &log).map_err(|e| format!("failed to start {}: {e}", plan.program.display()))?;
+            Ok(json!({ "launched": l, "plan": plan }))
+        }
+        Request::ShaderCaches => {
+            let home = kproton_core::paths::home().unwrap_or_default();
+            let per_game: Vec<_> = games(cfg).into_iter().filter_map(|g| g.shader_cache_bytes.map(|b| json!({"appid": g.app.appid, "name": g.app.name, "bytes": b}))).collect();
+            Ok(json!({ "games": per_game, "driver": cache::driver_caches(&home) }))
+        }
     }
 }

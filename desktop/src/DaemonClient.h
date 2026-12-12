@@ -15,6 +15,7 @@ public:
     bool connected() const { return m_sock.state() == QLocalSocket::ConnectedState; }
     // method: ping | system_report | graphics_report | runtimes | games | perf_sample
     Q_INVOKABLE void request(const QString &method);
+    Q_INVOKABLE void requestWith(const QString &method, const QVariantMap &params);
     Q_INVOKABLE void reconnect();
 signals:
     void connectedChanged();

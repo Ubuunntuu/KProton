@@ -66,15 +66,36 @@ pub fn official(library: &Path) -> Vec<ProtonBuild> {
     rd.flatten().filter_map(|e| {
         let n = e.file_name().to_string_lossy().into_owned();
         if !n.starts_with("Proton") { return None; }
-        // Steam's internal name for official Proton: "proton_<major><minor>", but
-        // that requires the app manifest mapping; we report display name only.
-        inspect(&e.path(), n.clone(), n, ProtonSource::SteamOfficial)
+        inspect(&e.path(), official_internal_name(&n), n, ProtonSource::SteamOfficial)
     }).collect()
+}
+
+/// Steam's CompatToolMapping name for an official build, derived from its folder
+/// name ("Proton 9.0" -> "proton_9", "Proton - Experimental" -> "proton_experimental").
+/// HEURISTIC: matches Valve's current naming; verify against config.vdf when it matters.
+pub fn official_internal_name(folder: &str) -> String {
+    let rest = folder.trim_start_matches("Proton").trim_start_matches([' ', '-']).trim().to_ascii_lowercase();
+    if rest.is_empty() { return "proton".into(); }
+    if rest.starts_with(|c: char| c.is_ascii_digit()) {
+        let mut it = rest.split(|c: char| !c.is_ascii_digit());
+        let major = it.next().unwrap_or("");
+        let minor = it.next().unwrap_or("0");
+        // Valve used "proton_513" for 5.13 and "proton_9" for 9.0.
+        return if minor == "0" || minor.is_empty() { format!("proton_{major}") } else { format!("proton_{major}{minor}") };
+    }
+    format!("proton_{}", rest.replace(' ', "_"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn official_names() {
+        assert_eq!(official_internal_name("Proton 9.0"), "proton_9");
+        assert_eq!(official_internal_name("Proton 5.13"), "proton_513");
+        assert_eq!(official_internal_name("Proton - Experimental"), "proton_experimental");
+        assert_eq!(official_internal_name("Proton Hotfix"), "proton_hotfix");
+    }
     #[test]
     fn ge_layout() {
         let d = tempfile::tempdir().unwrap();

@@ -20,17 +20,14 @@ pub fn find_roots(home: &Path, extra: &[PathBuf]) -> Vec<PathBuf> {
 
 pub fn library_folders(root: &Path) -> Vec<PathBuf> {
     let mut out = vec![root.to_path_buf()];
-    if let Ok(s) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
-        if let Some(lf) = vdf::parse(&s).ok().as_ref().and_then(|o| o.obj("libraryfolders")) {
+    if let Ok(s) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf"))
+        && let Some(lf) = vdf::parse(&s).ok().as_ref().and_then(|o| o.obj("libraryfolders")) {
             for (_, v) in lf.iter() {
-                if let vdf::Value::Obj(o) = v {
-                    if let Some(p) = o.str("path").map(PathBuf::from) {
-                        if p.is_absolute() && !out.contains(&p) { out.push(p); }
-                    }
-                }
+                if let vdf::Value::Obj(o) = v
+                    && let Some(p) = o.str("path").map(PathBuf::from)
+                        && p.is_absolute() && !out.contains(&p) { out.push(p); }
             }
         }
-    }
     out
 }
 

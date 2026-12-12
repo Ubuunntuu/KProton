@@ -10,11 +10,13 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle("Basic");
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    const QStringList args = app.arguments();
+    const qsizetype pg = args.indexOf("--page");
+    if (pg >= 0 && pg + 1 < args.size()) engine.setInitialProperties({{"initialPage", args.at(pg + 1).toInt()}});
     engine.loadFromModule("KProton", "Main");
 
     // --screenshot <file.png>: render, wait for daemon replies, save, exit.
     // Used by UI tests (run with QT_QPA_PLATFORM=offscreen).
-    const QStringList args = app.arguments();
     const qsizetype i = args.indexOf("--screenshot");
     if (i >= 0 && i + 1 < args.size() && !engine.rootObjects().isEmpty()) {
         auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

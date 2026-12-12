@@ -5,3 +5,6 @@ pub mod vdf;
 pub mod steam;
 pub mod proton;
 pub mod wine;
+pub mod profile;
+pub mod launch;
+pub mod cache;
