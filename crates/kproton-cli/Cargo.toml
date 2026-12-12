@@ -1,0 +1,17 @@
+[package]
+name = "kproton-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kproton"
+path = "src/main.rs"
+
+[dependencies]
+kproton-core.workspace = true
+kproton-system.workspace = true
+kproton-graphics.workspace = true
+kproton-runtime.workspace = true
+kproton-ipc.workspace = true
+serde_json.workspace = true

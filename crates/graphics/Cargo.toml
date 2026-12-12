@@ -1,0 +1,20 @@
+[package]
+name = "kproton-graphics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+serde_json.workspace = true
+
+nvml-wrapper = { version = "0.11", optional = true }
+
+[features]
+default = ["nvml"]
+nvml = ["dep:nvml-wrapper"]
+
+[dev-dependencies]
+tempfile.workspace = true

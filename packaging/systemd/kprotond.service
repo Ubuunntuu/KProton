@@ -1,0 +1,13 @@
+[Unit]
+Description=KProton per-user service
+
+[Service]
+ExecStart=%h/.local/bin/kprotond
+Restart=on-failure
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RuntimeDirectory=kproton
+RuntimeDirectoryMode=0700
+
+[Install]
+WantedBy=default.target
